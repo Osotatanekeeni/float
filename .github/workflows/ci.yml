@@ -15,7 +15,7 @@ concurrency:
 jobs:
   quality:
     name: Lint, types, unit tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +40,7 @@ jobs:
   integration:
     name: Integration tests (Neon test branch)
     needs: quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     # One Neon test branch: its global setup wipes and re-migrates it, so runs must queue, never overlap.
     concurrency:
@@ -62,7 +62,7 @@ jobs:
   e2e:
     name: End-to-end tests (Playwright)
     needs: quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
       group: neon-test-branch
@@ -94,7 +94,7 @@ jobs:
   build:
     name: Production build
     needs: quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

@@ -97,6 +97,10 @@ describe("CI workflow (CLAUDE.md: no pull requests; migrations and every check r
     for (const u of uses) expect(u, u).toMatch(/@(v\d+(\.\d+){0,2}|[0-9a-f]{40})$/);
   });
 
+  it("pins the runner image, because ubuntu-latest moves under us (Playwright's browser dependencies lag new releases)", () => {
+    for (const [name, j] of Object.entries(jobs)) expect(j["runs-on"], name).toBe("ubuntu-24.04");
+  });
+
   it("uses the Node and pnpm versions the repo declares", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { packageManager: string };
     expect(readFileSync(".nvmrc", "utf8").trim()).toBe("24");
