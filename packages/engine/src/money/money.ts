@@ -68,3 +68,8 @@ export function toMajorString(value: Money): string {
   if (exponent === 0) return sign + digits;
   return `${sign}${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;
 }
+
+/** The adjustment that moves a shown balance to the balance the user entered (FLT-ACC-03). */
+export function balanceCorrection(current: Money, entered: Money): Money {
+  return subtract(entered, current);
+}
