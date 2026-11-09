@@ -1,6 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { balanceCorrection, money } from "@float/engine";
 import type { Tx } from "@/db/client";
-import { accounts } from "@/db/schema";
+import { accounts, transactions } from "@/db/schema";
 
 type NewAccount = Pick<typeof accounts.$inferInsert, "name" | "type" | "currency">;
 
@@ -12,6 +13,27 @@ export async function createAccount(tx: Tx, userId: string, input: NewAccount) {
   return row;
 }
 
+/** FLT-ACC-01: the opening balance is stored as the account's first adjustment, never as a column. */
+export async function createAccountWithOpeningBalance(
+  tx: Tx,
+  userId: string,
+  input: NewAccount & { openingBalanceMinor: number; date: string },
+) {
+  const { openingBalanceMinor, date, ...account } = input;
+  const created = await createAccount(tx, userId, account);
+  if (openingBalanceMinor !== 0) {
+    await tx.insert(transactions).values({
+      userId,
+      accountId: created.id,
+      date,
+      amountMinor: openingBalanceMinor,
+      kind: "adjustment",
+      description: "Opening balance",
+    });
+  }
+  return created;
+}
+
 export async function getAccount(tx: Tx, userId: string, id: string) {
   const [row] = await tx.select().from(accounts).where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
   return row;
@@ -19,4 +41,70 @@ export async function getAccount(tx: Tx, userId: string, id: string) {
 
 export async function listAccounts(tx: Tx, userId: string) {
   return tx.select().from(accounts).where(eq(accounts.userId, userId));
+}
+
+/** Newest first. Empty for an account the caller does not own. */
+export async function listAccountTransactions(tx: Tx, userId: string, accountId: string) {
+  return tx
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.accountId, accountId), eq(transactions.userId, userId)))
+    .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id));
+}
+
+/** FLT-ACC-02: the balance is always derived from the transactions, so it cannot drift. */
+export async function accountBalance(tx: Tx, userId: string, accountId: string): Promise<number | undefined> {
+  const account = await getAccount(tx, userId, accountId);
+  if (!account) return undefined;
+  const [row] = await tx
+    .select({ total: sql<string>`coalesce(sum(${transactions.amountMinor}), 0)::text` })
+    .from(transactions)
+    .where(and(eq(transactions.accountId, accountId), eq(transactions.userId, userId)));
+  return Number(row.total);
+}
+
+/** FLT-ACC-03: records the difference between the shown and the entered balance as an adjustment. */
+export async function correctBalance(
+  tx: Tx,
+  userId: string,
+  accountId: string,
+  input: { enteredMinor: number; date: string },
+) {
+  const account = await getAccount(tx, userId, accountId);
+  if (!account) return undefined;
+  const current = (await accountBalance(tx, userId, accountId)) ?? 0;
+  const adjustment = balanceCorrection(money(current, account.currency), money(input.enteredMinor, account.currency));
+  if (adjustment.amountMinor !== 0) {
+    await tx.insert(transactions).values({
+      userId,
+      accountId,
+      date: input.date,
+      amountMinor: adjustment.amountMinor,
+      kind: "adjustment",
+      description: "Balance correction",
+    });
+  }
+  return { adjustmentMinor: adjustment.amountMinor };
+}
+
+/** Blocked once any transaction exists, because amounts are stored without a currency of their own. */
+export async function updateAccountCurrency(
+  tx: Tx,
+  userId: string,
+  accountId: string,
+  currency: string,
+): Promise<{ ok: true } | { ok: false; reason: "not_found" | "has_transactions" }> {
+  const account = await getAccount(tx, userId, accountId);
+  if (!account) return { ok: false, reason: "not_found" };
+  const [existing] = await tx
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(and(eq(transactions.accountId, accountId), eq(transactions.userId, userId)))
+    .limit(1);
+  if (existing) return { ok: false, reason: "has_transactions" };
+  await tx
+    .update(accounts)
+    .set({ currency: money(0, currency).currency })
+    .where(and(eq(accounts.id, accountId), eq(accounts.userId, userId)));
+  return { ok: true };
 }
