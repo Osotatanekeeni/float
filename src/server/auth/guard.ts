@@ -16,15 +16,16 @@ export async function requireUserId(getSession: GetSession = defaultSession): Pr
   return id;
 }
 
-type Handler = (request: Request, context: { userId: string }) => Promise<Response>;
+type RouteParams = Promise<Record<string, string | string[]>>;
+type Handler = (request: Request, context: { userId: string; params: RouteParams }) => Promise<Response>;
 
 /** Wraps a route handler: 401 when signed out, a leak-free 500 on unexpected errors. */
 export function withAuth(handler: Handler, getSession: GetSession = defaultSession) {
-  return async (request: Request): Promise<Response> => {
+  return async (request: Request, route?: { params: RouteParams }): Promise<Response> => {
     const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
     try {
       const userId = await requireUserId(getSession);
-      return await handler(request, { userId });
+      return await handler(request, { userId, params: route?.params ?? Promise.resolve({}) });
     } catch (error) {
       if (error instanceof UnauthenticatedError) {
         return apiError(401, "unauthenticated", "Sign in to continue", { requestId });

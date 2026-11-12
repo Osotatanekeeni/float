@@ -29,7 +29,14 @@ describe("withAuth (every route handler goes through this)", () => {
     const handler = vi.fn().mockResolvedValue(Response.json({ ok: true }));
     const res = await withAuth(handler, session("u-1"))(request);
     expect(res.status).toBe(200);
-    expect(handler).toHaveBeenCalledWith(request, { userId: "u-1" });
+    expect(handler).toHaveBeenCalledWith(request, { userId: "u-1", params: expect.any(Promise) });
+  });
+
+  it("passes the route params through for dynamic routes", async () => {
+    const handler = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    await withAuth(handler, session("u-1"))(request, { params: Promise.resolve({ id: "abc" }) });
+    const { params } = handler.mock.calls[0][1];
+    await expect(params).resolves.toEqual({ id: "abc" });
   });
 
   it("turns an unexpected failure into a 500 that leaks nothing", async () => {
