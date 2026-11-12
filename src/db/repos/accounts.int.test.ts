@@ -4,6 +4,8 @@ import { withUser } from "@/db/client";
 import {
   accountBalance,
   correctBalance,
+  forecastTotals,
+  setIncludeInForecast,
   createAccountWithOpeningBalance,
   listAccountTransactions,
   updateAccountCurrency,
@@ -131,5 +133,37 @@ describe("another user's account (permission tests)", () => {
     expect(await withUser(app.db, bob, (tx) => updateAccountCurrency(tx, bob, account.id, "USD"))).toEqual({ ok: false, reason: "not_found" });
     const { rows } = await admin.query("SELECT COALESCE(SUM(amount_minor),0)::bigint AS t FROM transactions WHERE account_id=$1", [account.id]);
     expect(Number(rows[0].t)).toBe(9_000);
+  });
+});
+
+describe("FLT-ACC-06 exclude an account from forecasts", () => {
+  it("excluded balances leave the forecast totals and come back when included again", async () => {
+    const carol = await seedUser(admin, `acc-carol-${Date.now()}@example.test`);
+    const kept = await open(carol, 100_000, "Kept");
+    const hidden = await open(carol, 40_000, "Hidden");
+    const totals = () => withUser(app.db, carol, (tx) => forecastTotals(tx, carol));
+
+    expect(await totals()).toEqual({ NGN: 140_000 });
+    expect(await withUser(app.db, carol, (tx) => setIncludeInForecast(tx, carol, hidden.id, false))).toEqual({ ok: true });
+    expect(await totals()).toEqual({ NGN: 100_000 });
+    await withUser(app.db, carol, (tx) => setIncludeInForecast(tx, carol, hidden.id, true));
+    expect(await totals()).toEqual({ NGN: 140_000 });
+    expect(kept.includeInForecast).toBe(true);
+  });
+
+  it("keeps currencies separate and never leaks another user's accounts", async () => {
+    const dave = await seedUser(admin, `acc-dave-${Date.now()}@example.test`);
+    await open(dave, 10_000, "Naira");
+    await withUser(app.db, dave, (tx) =>
+      createAccountWithOpeningBalance(tx, dave, { name: "Dollars", type: "foreign", currency: "USD", openingBalanceMinor: 500, date: "2026-11-01" }),
+    );
+    expect(await withUser(app.db, dave, (tx) => forecastTotals(tx, dave))).toEqual({ NGN: 10_000, USD: 500 });
+  });
+
+  it("cannot change another user's account", async () => {
+    const account = await open(alice, 1_000, "Not bob's");
+    expect(await withUser(app.db, bob, (tx) => setIncludeInForecast(tx, bob, account.id, false))).toEqual({ ok: false, reason: "not_found" });
+    const { rows } = await admin.query("SELECT include_in_forecast FROM accounts WHERE id = $1", [account.id]);
+    expect(rows[0].include_in_forecast).toBe(true);
   });
 });

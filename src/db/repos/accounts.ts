@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { balanceCorrection, money } from "@float/engine";
 import type { Tx } from "@/db/client";
 import { accounts, transactions } from "@/db/schema";
@@ -107,4 +107,29 @@ export async function updateAccountCurrency(
     .set({ currency: money(0, currency).currency })
     .where(and(eq(accounts.id, accountId), eq(accounts.userId, userId)));
   return { ok: true };
+}
+
+export async function setIncludeInForecast(
+  tx: Tx,
+  userId: string,
+  accountId: string,
+  include: boolean,
+): Promise<{ ok: true } | { ok: false; reason: "not_found" }> {
+  const updated = await tx
+    .update(accounts)
+    .set({ includeInForecast: include })
+    .where(and(eq(accounts.id, accountId), eq(accounts.userId, userId)))
+    .returning({ id: accounts.id });
+  return updated.length ? { ok: true } : { ok: false, reason: "not_found" };
+}
+
+/** FLT-ACC-06: balances per currency of accounts that count towards forecasts and Safe-to-Spend. */
+export async function forecastTotals(tx: Tx, userId: string): Promise<Record<string, number>> {
+  const rows = await tx
+    .select({ currency: accounts.currency, total: sql<string>`coalesce(sum(${transactions.amountMinor}), 0)::text` })
+    .from(accounts)
+    .leftJoin(transactions, and(eq(transactions.accountId, accounts.id), eq(transactions.userId, accounts.userId)))
+    .where(and(eq(accounts.userId, userId), eq(accounts.includeInForecast, true), isNull(accounts.archivedAt)))
+    .groupBy(accounts.currency);
+  return Object.fromEntries(rows.map((r) => [r.currency, Number(r.total)]));
 }
