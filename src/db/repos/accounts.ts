@@ -133,3 +133,27 @@ export async function forecastTotals(tx: Tx, userId: string): Promise<Record<str
     .groupBy(accounts.currency);
   return Object.fromEntries(rows.map((r) => [r.currency, Number(r.total)]));
 }
+
+/** Keyset pagination on (created_at, id): stable even when accounts are added between pages. */
+export async function listAccountsPage(tx: Tx, userId: string, input: { limit: number; after?: { createdAt: string; id: string } }) {
+  const rows = await tx
+    .select({
+      account: accounts,
+      total: sql<string>`coalesce(sum(${transactions.amountMinor}), 0)::text`,
+      // Text keeps Postgres' microseconds; a JS Date would truncate to milliseconds and repeat rows across pages.
+      cursorKey: sql<string>`${accounts.createdAt}::text`,
+    })
+    .from(accounts)
+    .leftJoin(transactions, and(eq(transactions.accountId, accounts.id), eq(transactions.userId, accounts.userId)))
+    .where(
+      and(
+        eq(accounts.userId, userId),
+        input.after ? sql`(${accounts.createdAt}, ${accounts.id}) > (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)` : undefined,
+      ),
+    )
+    .groupBy(accounts.id)
+    .orderBy(accounts.createdAt, accounts.id)
+    .limit(input.limit + 1);
+  const page = rows.slice(0, input.limit).map((r) => ({ ...r.account, balanceMinor: Number(r.total), cursorKey: r.cursorKey }));
+  return { items: page, hasMore: rows.length > input.limit };
+}
