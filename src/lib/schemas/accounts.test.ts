@@ -7,6 +7,10 @@ describe("createAccountSchema", () => {
     expect(parsed).toEqual({ name: "Current", type: "bank", currency: "NGN", openingBalance: "0" });
   });
 
+  it("treats a blank opening balance as zero", () => {
+    expect(createAccountSchema.parse({ name: "a", type: "bank", currency: "NGN", openingBalance: "  " }).openingBalance).toBe("0");
+  });
+
   it("enforces name 1-60 characters and ISO 4217 currency", () => {
     expect(createAccountSchema.safeParse({ name: "", type: "bank", currency: "NGN" }).success).toBe(false);
     expect(createAccountSchema.safeParse({ name: "x".repeat(61), type: "bank", currency: "NGN" }).success).toBe(false);

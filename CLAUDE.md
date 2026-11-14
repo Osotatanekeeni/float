@@ -212,6 +212,11 @@ pnpm. The repo is scaffolded (Next.js App Router, `src/` layout, `@/*` alias).
 | Apply migrations | `pnpm db:migrate` (uses `DATABASE_URL_UNPOOLED`, the `dev` branch locally) |
 | Design system | `/design-system` page (both themes side by side) |
 
+Accounts: `/accounts` (list, correct balance, include in forecasts) and `/accounts/new`; API at `/api/accounts`
+(GET cursor-paginated, POST), `/api/accounts/[id]` (PATCH), `/api/accounts/[id]/correction` (POST) and
+`/api/transfers` (POST). Logic lives in `src/server/accounts-api.ts` so tests can hit real rows. CSV import is
+implemented as a pure pipeline in `src/lib/csv-import` plus `src/db/repos/imports.ts`; it has no screen yet.
+
 Still to add as their branches land: `db:seed`.
 
 Neon: `main` is production, `dev` is for development, `test` is wiped by the integration tests. Local `.env` points at `dev` and `test`; never put the `main` URL in a local `.env`.

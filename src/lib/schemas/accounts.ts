@@ -12,7 +12,7 @@ export const createAccountSchema = z.object({
   name: z.string().trim().min(1, "Enter a name").max(60, "Use 60 characters or fewer"),
   type: z.enum(accountTypes),
   currency: z.string().refine(isCurrencyCode, "Use a supported ISO 4217 code such as NGN"),
-  openingBalance: amount.default("0"),
+  openingBalance: z.string().trim().max(32).transform((value) => value || "0").default("0"),
   date: date.optional(),
 });
 
