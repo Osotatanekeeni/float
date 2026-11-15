@@ -22,10 +22,10 @@ export function assertDevLoginEnabled(env: Env): void {
  * session row a magic link does, so everything downstream (proxy, layout, handlers) behaves identically.
  * Runs on the owner connection, like Auth.js itself.
  */
-export async function createDevSession(db: Db, now: Date) {
+export async function createDevSession(db: Db, now: Date, profile: { email: string; name: string } = { email: DEV_EMAIL, name: "Dev user" }) {
   const [user] = await db
     .insert(users)
-    .values({ email: DEV_EMAIL, name: "Dev user", emailVerified: now })
+    .values({ email: profile.email, name: profile.name, emailVerified: now })
     .onConflictDoUpdate({ target: users.email, set: { emailVerified: now } })
     .returning({ id: users.id });
 

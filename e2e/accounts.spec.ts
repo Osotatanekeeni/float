@@ -4,8 +4,8 @@ import { expect, test } from "@playwright/test";
 // FLT-ACC-01, 03, 06 through the real UI, API and database. The names are unique per project so the
 // four viewport projects, which share one database, do not collide.
 test("create an account, correct its balance, and exclude it from forecasts", async ({ page }, info) => {
-  test.setTimeout(120_000); // each save is a few database round trips; the shared Neon test branch can be slow
-  const slow = { timeout: 30_000 };
+  test.setTimeout(300_000); // each save is a few database round trips; the shared Neon test branch can be slow
+  const slow = { timeout: 120_000 };
   const name = `Current ${info.project.name}`;
 
   await page.goto("/accounts");
