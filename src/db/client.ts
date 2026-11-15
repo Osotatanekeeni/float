@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { sql } from "drizzle-orm";
 import { Pool } from "pg";
+import { logger } from "@/lib/logger";
 import * as schema from "./schema";
 
 export type Db = NodePgDatabase<typeof schema>;
@@ -13,7 +14,12 @@ export function normalizeConnectionString(connectionString: string): string {
 }
 
 export function createDb(connectionString: string, options: { max?: number } = {}) {
-  const pool = new Pool({ connectionString: normalizeConnectionString(connectionString), max: options.max ?? 5 });
+  const pool = new Pool({ connectionString: normalizeConnectionString(connectionString), max: options.max ?? 5, keepAlive: true });
+  // Neon closes idle connections. pg reports that as an 'error' event on the pool; with no listener it becomes an
+  // uncaught exception that fails whichever request is running. The pool discards the dead client and reconnects.
+  pool.on("error", (error: Error & { code?: string }) => {
+    logger.warn({ code: error.code ?? "unknown" }, "idle database connection error; the pool will reconnect");
+  });
   const db = drizzle(pool, { schema });
   return { db, pool, close: () => pool.end() };
 }
