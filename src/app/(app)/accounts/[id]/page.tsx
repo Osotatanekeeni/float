@@ -1,9 +1,10 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Upload } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { Button } from "@/components/ui/button";
 import { TransactionsList } from "@/components/accounts/transactions-list";
 import { getAppDb } from "@/db/app";
 import { withUser } from "@/db/client";
@@ -44,7 +45,15 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         <h1 className="text-2xl font-bold text-ink md:text-[1.75rem]">{data.account.name}</h1>
         <p className="money mt-1 text-xl font-semibold text-ink">{formatMoney(data.balance, data.account.currency)}</p>
       </div>
-      <h2 className="text-lg font-semibold text-ink">Transactions</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-ink">Transactions</h2>
+        <Button asChild variant="outline">
+          <Link href={`/accounts/${data.account.id}/import`}>
+            <Upload aria-hidden />
+            Import CSV
+          </Link>
+        </Button>
+      </div>
       <TransactionsList transactions={data.transactions} currency={data.account.currency} />
     </>
   );
