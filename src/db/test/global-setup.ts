@@ -2,6 +2,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { existsSync } from "node:fs";
 import { Pool } from "pg";
+import { withRetries } from "./retry";
 
 function hostOf(url: string | undefined): string | undefined {
   try {
@@ -26,13 +27,17 @@ export default async function setup() {
     }
   }
 
-  const pool = new Pool({ connectionString: testUrl, max: 1 });
-  try {
-    await pool.query("DROP SCHEMA IF EXISTS public CASCADE");
-    await pool.query("DROP SCHEMA IF EXISTS drizzle CASCADE");
-    await pool.query("CREATE SCHEMA public");
-    await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
-  } finally {
-    await pool.end();
-  }
+  // Every step drops and recreates, so the whole reset can safely run again after a dropped connection.
+  await withRetries(async () => {
+    const pool = new Pool({ connectionString: testUrl, max: 1, keepAlive: true });
+    pool.on("error", () => {}); // an idle reset must not crash the run; the next query reports it
+    try {
+      await pool.query("DROP SCHEMA IF EXISTS public CASCADE");
+      await pool.query("DROP SCHEMA IF EXISTS drizzle CASCADE");
+      await pool.query("CREATE SCHEMA public");
+      await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
+    } finally {
+      await pool.end().catch(() => {});
+    }
+  });
 }
