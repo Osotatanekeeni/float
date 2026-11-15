@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { ArrowLeftRight, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -32,12 +32,20 @@ export default function AccountsPage() {
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-ink md:text-[1.75rem]">Accounts</h1>
-        <Button asChild variant="secondary">
-          <Link href="/accounts/new">
-            <Plus aria-hidden />
-            Add account
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link href="/accounts/transfer">
+              <ArrowLeftRight aria-hidden />
+              Move money
+            </Link>
+          </Button>
+          <Button asChild variant="secondary">
+            <Link href="/accounts/new">
+              <Plus aria-hidden />
+              Add account
+            </Link>
+          </Button>
+        </div>
       </div>
       <Suspense fallback={<AccountsSkeleton />}>
         <Accounts />
