@@ -45,7 +45,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         <h1 className="text-2xl font-bold text-ink md:text-[1.75rem]">{data.account.name}</h1>
         <p className="money mt-1 text-xl font-semibold text-ink">{formatMoney(data.balance, data.account.currency)}</p>
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-ink">Transactions</h2>
         <Button asChild variant="outline">
           <Link href={`/accounts/${data.account.id}/import`}>
