@@ -2,7 +2,7 @@
 
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { parsePreference, resolveTheme, THEME_STORAGE_KEY, type ThemePreference } from "@/design/theme";
+import { DEFAULT_PREFERENCE, parsePreference, resolveTheme, THEME_STORAGE_KEY, type ThemePreference } from "@/design/theme";
 import { cn } from "@/lib/utils";
 
 const options: { value: ThemePreference; label: string; icon: LucideIcon }[] = [
@@ -15,7 +15,7 @@ function readStored(): ThemePreference {
   try {
     return parsePreference(localStorage.getItem(THEME_STORAGE_KEY));
   } catch {
-    return "system";
+    return DEFAULT_PREFERENCE;
   }
 }
 
@@ -25,7 +25,7 @@ function apply(preference: ThemePreference) {
 }
 
 export function ThemeToggle() {
-  const [preference, setPreference] = useState<ThemePreference>("system");
+  const [preference, setPreference] = useState<ThemePreference>(DEFAULT_PREFERENCE);
 
   useEffect(() => {
     // Storage is only readable after mount; the inline init script already applied the theme.
