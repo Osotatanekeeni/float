@@ -24,12 +24,23 @@ export function AccountActions({ account }: { account: AccountRow }) {
   const [correcting, setCorrecting] = useState(false);
   const [balance, setBalance] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The box flips at once and goes back if the save fails. When the server's value arrives (after
+  // router.refresh) it replaces the local one: state derived from a prop, adjusted during render.
+  const [included, setIncluded] = useState(account.includeInForecast);
+  const [seenProp, setSeenProp] = useState(account.includeInForecast);
+  if (account.includeInForecast !== seenProp) {
+    setSeenProp(account.includeInForecast);
+    setIncluded(account.includeInForecast);
+  }
 
-  const run = (task: () => Promise<{ ok: true } | { ok: false; message: string }>, done?: () => void) =>
+  const run = (task: () => Promise<{ ok: true } | { ok: false; message: string }>, done?: () => void, revert?: () => void) =>
     startTransition(async () => {
       setError(null);
       const result = await task();
-      if (!result.ok) return setError(result.message);
+      if (!result.ok) {
+        revert?.();
+        return setError(result.message);
+      }
       done?.();
       router.refresh();
     });
@@ -40,9 +51,12 @@ export function AccountActions({ account }: { account: AccountRow }) {
         <input
           type="checkbox"
           className="size-5 accent-[var(--brand-primary)]"
-          checked={account.includeInForecast}
-          disabled={pending}
-          onChange={(e) => run(() => send(`/api/accounts/${account.id}`, "PATCH", { includeInForecast: e.target.checked }))}
+          checked={included}
+          onChange={(e) => {
+            const next = e.target.checked;
+            setIncluded(next);
+            run(() => send(`/api/accounts/${account.id}`, "PATCH", { includeInForecast: next }), undefined, () => setIncluded(!next));
+          }}
         />
         Include in forecasts
       </label>
