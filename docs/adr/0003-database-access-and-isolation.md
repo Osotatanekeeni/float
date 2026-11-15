@@ -56,3 +56,15 @@ session is shared between requests.
 - New tables need `user_id`, a policy via the shared helper, composite foreign keys to user-owned parents, and
   a repository with ownership filters; the metadata test enforces the policy part.
 - Amounts are `bigint` (mode number) with a check bound of 10^13 minor units, matching ADR 0001.
+
+## Update: round trips (2026-11-15)
+
+Every statement is a network round trip to Neon, and from a laptop one costs about a second. Two rules follow
+and are enforced by `src/db/round-trips.int.test.ts`:
+
+- `withUser` sets the user and drops the role in one statement (`select set_config(...); set local role float_app`),
+  so a transaction costs BEGIN, one prologue statement and COMMIT. SET ROLE cannot take a bind parameter, so the id
+  is inlined; it is validated as a UUID first, which makes that safe, and the isolation tests still pass.
+- Each API call uses exactly one `withUser` transaction. Lookups that used to run in separate transactions
+  (profile for the default date, account for its currency) now run inside the write's transaction. A create fell
+  from 17.5s to about 6s in the browser.

@@ -210,6 +210,7 @@ pnpm. The repo is scaffolded (Next.js App Router, `src/` layout, `@/*` alias).
 | Sign-in in dev | the sign-in page has a "Continue as dev user" button under `next dev` only (signs in `dev@float.test`); otherwise the magic link is printed in the dev terminal. Both are refused in production |
 | Generate a migration | `pnpm db:generate` (Drizzle only; never edit the database by hand) |
 | Apply migrations | `pnpm db:migrate` (uses `DATABASE_URL_UNPOOLED`, the `dev` branch locally) |
+| Demo data | `pnpm db:seed` creates Tolu on the `dev` branch (idempotent; `--reset` rebuilds; refuses production). Under `next dev` the sign-in page has Continue as Tolu |
 | Design system | `/design-system` page (both themes side by side) |
 
 Accounts: `/accounts` (list, correct balance, include in forecasts) and `/accounts/new`; API at `/api/accounts`
@@ -217,7 +218,12 @@ Accounts: `/accounts` (list, correct balance, include in forecasts) and `/accoun
 `/api/transfers` (POST). Logic lives in `src/server/accounts-api.ts` so tests can hit real rows. CSV import is
 implemented as a pure pipeline in `src/lib/csv-import` plus `src/db/repos/imports.ts`; it has no screen yet.
 
-Still to add as their branches land: `db:seed`.
+Screens: `/accounts`, `/accounts/new`, `/accounts/transfer`, `/accounts/[id]` (history) and `/accounts/[id]/import` (CSV).
+Import API: `/api/accounts/[id]/import/preview` and `/api/accounts/[id]/import`; the server re-derives rows from the file.
+
+Theme: light is the default until further notice (`DEFAULT_PREFERENCE` in `src/design/theme.ts`; set it to `"system"` to follow the OS again).
+Database speed: every statement is a network round trip, so each API call must use one `withUser` transaction (`round-trips.int.test.ts` enforces it).
+Test runs share one Neon `test` branch: never run `pnpm test:int` and `pnpm e2e` at the same time, since each wipes it.
 
 Neon: `main` is production, `dev` is for development, `test` is wiped by the integration tests. Local `.env` points at `dev` and `test`; never put the `main` URL in a local `.env`.
 
