@@ -48,7 +48,11 @@ export function AccountsList({ accounts }: { accounts: AccountRow[] }) {
           <Card>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-semibold text-ink">{account.name}</h2>
+                <h2 className="truncate text-lg font-semibold text-ink">
+                  <Link href={`/accounts/${account.id}`} className="hover:underline">
+                    {account.name}
+                  </Link>
+                </h2>
                 <p className="text-[0.8125rem] text-ink-2">
                   {typeLabels[account.type]} · {account.currency}
                 </p>

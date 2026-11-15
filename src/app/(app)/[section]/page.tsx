@@ -2,6 +2,7 @@ import { Construction } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { moreLinks } from "@/components/nav/items";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { isSection, sections } from "./sections";
@@ -17,7 +18,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: isSection(section) ? sections[section].title : "Not found" };
 }
 
-export default async function SectionPage({ params }: Props) {
+// params is read inside Suspense so the page shell can prerender and navigate instantly (cacheComponents).
+export default function SectionPage({ params }: Props) {
+  return (
+    <Suspense fallback={<div role="status" aria-label="Loading" className="mx-auto h-40 w-full max-w-2xl animate-pulse rounded-card bg-surface-2" />}>
+      <Section params={params} />
+    </Suspense>
+  );
+}
+
+async function Section({ params }: Props) {
   const { section } = await params;
   if (!isSection(section)) notFound();
   const { title, description } = sections[section];
