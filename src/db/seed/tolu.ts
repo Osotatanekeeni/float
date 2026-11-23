@@ -71,12 +71,12 @@ export function buildToluSeed(today: string) {
   const current: SeedTransaction[] = [
     { date: start, amountMinor: naira(310_000), kind: "adjustment", description: "Opening balance" },
     { date: ago(28), amountMinor: naira(-150_000), kind: "expense", description: "Rent reserve" },
-    { date: ago(26), amountMinor: naira(420_000), kind: "income", description: "Design retainer, Lagos studio" },
     { date: ago(24), amountMinor: naira(-18_500), kind: "expense", description: "Internet and phone" },
     { date: ago(21), amountMinor: naira(-64_000), kind: "expense", description: "Groceries and household" },
     { date: ago(18), amountMinor: naira(-75_000), kind: "expense", description: "Loan repayment" },
     { date: ago(15), amountMinor: naira(-100_000), kind: "transfer_out", description: "Transfer to Savings", transferKey: "savings-top-up" },
     { date: ago(12), amountMinor: naira(185_000), kind: "income", description: "Brand identity project, deposit" },
+    { date: ago(10), amountMinor: naira(420_000), kind: "income", description: "Design retainer, Lagos studio" },
     { date: ago(9), amountMinor: naira(-42_000), kind: "expense", description: "Electricity and generator fuel" },
     { date: ago(6), amountMinor: naira(-12_500), kind: "expense", description: "Software subscriptions" },
     { date: ago(3), amountMinor: naira(-28_000), kind: "expense", description: "Transport" },
@@ -88,8 +88,8 @@ export function buildToluSeed(today: string) {
   ];
 
   const domiciliary: SeedTransaction[] = [
-    { date: start, amountMinor: 120_000, kind: "adjustment", description: "Opening balance" },
-    { date: ago(20), amountMinor: 85_000, kind: "income", description: "Client B, USD invoice" },
+    { date: start, amountMinor: 15_000, kind: "adjustment", description: "Opening balance" },
+    { date: ago(20), amountMinor: 35_000, kind: "income", description: "Client B, USD invoice" },
     { date: ago(8), amountMinor: -9_900, kind: "expense", description: "Design tool annual plan" },
   ];
 
@@ -104,9 +104,9 @@ export function buildToluSeed(today: string) {
 
   // Four sources of mixed certainty: two clients, a retainer and a one-off (PRD demo data).
   const incomes: SeedIncome[] = [
-    { key: "retainer", name: "Design retainer, Lagos studio", account: "current", amountMinor: naira(420_000), certainty: "confirmed", rrule: monthly(ago(26)) },
+    { key: "retainer", name: "Design retainer, Lagos studio", account: "current", amountMinor: naira(420_000), certainty: "confirmed", rrule: monthly(ago(10)) },
     { key: "brand", name: "Brand identity project, balance", account: "current", amountMinor: naira(250_000), certainty: "estimated", rrule: once(ago(3)) },
-    { key: "client-b", name: "Client B, USD invoice", account: "domiciliary", amountMinor: 85_000, certainty: "estimated", rrule: monthly(ago(20)) },
+    { key: "client-b", name: "Client B, USD invoice", account: "domiciliary", amountMinor: 35_000, certainty: "estimated", rrule: monthly(ago(20)) },
     { key: "workshop", name: "Workshop fee", account: "current", amountMinor: naira(80_000), certainty: "uncertain", rrule: once(ahead(30)) },
   ];
 

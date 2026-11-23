@@ -1,36 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { forecast, money, safeToSpend } from "@float/engine";
 import { toForecastInput } from "./to-forecast-input";
-import type { Snapshot } from "./types";
+
+import { snapshotFixture as snapshot, fixtureIds as ids } from "./fixtures";
 
 const ngn = (major: number) => major * 100;
-const ids = { current: "acc-current", dom: "acc-dom", savings: "acc-savings" };
-
-// The PRD worked example, as the server would serve it.
-function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
-  return {
-    asOf: "2026-11-05T08:00:00.000Z",
-    today: "2026-11-05",
-    settings: { baseCurrency: "NGN", timezone: "Africa/Lagos", bufferMinor: ngn(50_000), defaultMode: "cautious" },
-    accounts: [{ id: ids.current, name: "Current", type: "bank", currency: "NGN", balanceMinor: ngn(500_000), includeInForecast: true }],
-    rates: [],
-    incomes: [
-      { id: "freelance", name: "Freelance payment", accountId: ids.current, amountMinor: ngn(150_000), certainty: "estimated", schedule: { kind: "once", date: "2026-11-10" }, trackedFrom: "2026-11-01" },
-      { id: "salary", name: "Salary", accountId: ids.current, amountMinor: ngn(400_000), certainty: "confirmed", schedule: { kind: "once", date: "2026-11-25" }, trackedFrom: "2026-11-01" },
-    ],
-    expenses: [
-      { id: "electricity", name: "Electricity", accountId: ids.current, amountMinor: ngn(20_000), kind: "bill", paused: false, schedule: { kind: "once", date: "2026-11-07" }, trackedFrom: "2026-11-01" },
-      { id: "subscription", name: "Subscription", accountId: ids.current, amountMinor: ngn(8_000), kind: "subscription", paused: false, schedule: { kind: "once", date: "2026-11-15" }, trackedFrom: "2026-11-01" },
-      { id: "rent", name: "Rent", accountId: ids.current, amountMinor: ngn(200_000), kind: "bill", paused: false, schedule: { kind: "once", date: "2026-11-19" }, trackedFrom: "2026-11-01" },
-      { id: "internet", name: "Internet", accountId: ids.current, amountMinor: ngn(25_000), kind: "bill", paused: false, schedule: { kind: "once", date: "2026-11-20" }, trackedFrom: "2026-11-01" },
-      { id: "loan", name: "Loan repayment", accountId: ids.current, amountMinor: ngn(30_000), kind: "debt", paused: false, schedule: { kind: "once", date: "2026-11-22" }, trackedFrom: "2026-11-01" },
-    ],
-    occurrences: [],
-    commitments: [{ id: "rent-reserve", name: "Rent", targetMinor: ngn(200_000), targetDate: null, linkedExpenseRuleId: "rent" }],
-    reservations: [{ commitmentId: "rent-reserve", accountId: ids.current, amountMinor: ngn(200_000) }],
-    ...overrides,
-  };
-}
 
 describe("toForecastInput()", () => {
   it("served as a snapshot, the worked example still gives ₦167,000 (FLT-FCT-07)", () => {
