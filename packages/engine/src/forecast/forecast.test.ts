@@ -170,6 +170,20 @@ describe("named scenarios", () => {
     expect(safeToSpend(input).total).toEqual(ngn(167_000));
   });
 
+  it("an excluded account needs no rate: its items are left off instead of breaking the forecast", () => {
+    const input: ForecastInput = {
+      ...workedExample(),
+      accounts: [...workedExample().accounts, { id: "eur", balance: money(1_000, "EUR"), includeInForecast: false }],
+      incomes: [...workedExample().incomes, { id: "eu", name: "EU client", accountId: "eur", amount: money(500, "EUR"), schedule: { kind: "once", date: d("2026-11-12") }, certainty: "confirmed" }],
+      expenses: [...workedExample().expenses, { id: "eu-tool", name: "EU tool", accountId: "eur", amount: money(100, "EUR"), schedule: { kind: "once", date: d("2026-11-12") } }],
+      reservations: [...workedExample().reservations, { commitmentId: "rent", accountId: "eur", amount: money(100, "EUR") }],
+    };
+    const f = forecast(input, "cautious");
+    expect(f.entries.some((e) => e.ruleId === "eu" || e.ruleId === "eu-tool")).toBe(false);
+    expect(f.ratesUsed).toEqual([]);
+    expect(safeToSpend(input).total).toEqual(ngn(167_000));
+  });
+
   it("paused expenses disappear from the forecast — FLT-EXP-03", () => {
     const input: ForecastInput = { ...workedExample(), expenses: workedExample().expenses.map((e) => (e.id === "loan" ? { ...e, paused: true } : e)) };
     expect(forecast(input, "cautious").entries.some((e) => e.ruleId === "loan")).toBe(false);

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withUser } from "@/db/client";
 import { accountsApi } from "@/server/accounts-api";
 import { rulesApi } from "@/server/rules-api";
+import { snapshotApi } from "@/server/snapshot-api";
 import { adminPool, appDb, seedUser } from "@/db/test/helpers";
 
 // Every statement is a network round trip to Neon. A request that opens several transactions, or a
@@ -75,5 +76,11 @@ describe("round trips", () => {
       expect((await run(() => api.patch(alice, id, { name: "Renamed" }))).begins).toBe(1);
       expect((await run(() => api.remove(alice, id))).begins).toBe(1);
     }
+  });
+
+  it("the snapshot is one statement inside one transaction", async () => {
+    const { begins, total } = await run(() => snapshotApi(app.db).get(alice));
+    expect(begins).toBe(1);
+    expect(total).toBe(4); // BEGIN, prologue, the snapshot query, COMMIT
   });
 });
