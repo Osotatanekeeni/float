@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { scheduleFromRRule, scheduleToRRule } from "@float/engine";
 import { buildToluSeed, TOLU_EMAIL } from "./tolu";
 
 const today = "2026-11-15";
@@ -51,5 +52,45 @@ describe("buildToluSeed (the guest demo profile, CLAUDE.md)", () => {
     expect(into).toHaveLength(1);
     expect(out[0].transferKey).toBe(into[0].transferKey);
     expect(out[0].amountMinor).toBe(-into[0].amountMinor);
+  });
+});
+
+describe("Tolu's plan: rules, rates, reservations and scenarios", () => {
+  it("has four income sources of mixed certainty, as the PRD describes", () => {
+    expect(seed.incomes).toHaveLength(4);
+    expect(new Set(seed.incomes.map((i) => i.certainty))).toEqual(new Set(["confirmed", "estimated", "uncertain"]));
+    expect(seed.incomes.some((i) => i.account === "domiciliary")).toBe(true);
+  });
+
+  it("stores schedules as canonical rrule text the engine reads back", () => {
+    for (const rule of [...seed.incomes, ...seed.expenses]) {
+      const schedule = scheduleFromRRule(rule.rrule);
+      expect(scheduleToRRule(schedule), rule.name).toBe(rule.rrule);
+    }
+  });
+
+  it("has a month of bills, subscriptions and a loan, and rent reserved through a linked commitment", () => {
+    const kinds = new Set(seed.expenses.map((e) => e.kind));
+    for (const kind of ["bill", "subscription", "debt", "variable"]) expect(kinds.has(kind as never), kind).toBe(true);
+    const rent = seed.commitments.find((c) => c.name === "Rent")!;
+    expect(seed.expenses.some((e) => e.key === rent.linkedExpense)).toBe(true);
+    expect(rent.reservations.reduce((s, r) => s + r.amountMinor, 0)).toBeGreaterThan(0);
+  });
+
+  it("has one late payment, moved to a later date", () => {
+    expect(seed.occurrences).toEqual([expect.objectContaining({ ruleType: "income", status: "late" })]);
+    const late = seed.occurrences[0];
+    expect(late.actualDate > today && late.scheduledDate < today).toBe(true);
+  });
+
+  it("has a dated USD rate, a buffer, and keeps savings out of forecasts", () => {
+    expect(seed.rates).toEqual([expect.objectContaining({ from: "USD", to: "NGN" })]);
+    expect(seed.rates[0].effectiveDate <= today).toBe(true);
+    expect(seed.user.bufferMinor).toBeGreaterThan(0);
+    expect(seed.accounts.find((a) => a.key === "savings")!.includeInForecast).toBe(false);
+  });
+
+  it("has two saved scenarios, 'New laptop' and 'Client pays late'", () => {
+    expect(seed.scenarios.map((s) => s.name)).toEqual(["New laptop", "Client pays late"]);
   });
 });
