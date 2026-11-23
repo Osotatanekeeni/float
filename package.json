@@ -14,7 +14,8 @@
     "e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "node scripts/seed.mjs"
+    "db:seed": "node scripts/seed.mjs",
+    "bench": "vitest bench --run --project \"unit (bench)\""
   },
   "dependencies": {
     "@auth/drizzle-adapter": "1.11.3",

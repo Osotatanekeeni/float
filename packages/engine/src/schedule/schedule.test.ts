@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
+import { rrulestr } from "rrule";
 import { addDays, calendarDate, compareDates, daysInMonth, type CalendarDate } from "../dates";
 import { occurrenceDates, scheduleFromRRule, scheduleToRRule, type Schedule } from "./index";
 
@@ -107,6 +108,17 @@ describe("occurrenceDates() — FLT-INC-02 schedule types", () => {
   it("does not depend on the host timezone (dates come back exactly as calendar days)", () => {
     const s: Schedule = { kind: "monthly", start: d("2026-11-01"), day: 1 };
     expect(occurrenceDates(s, d("2026-11-01"), d("2027-01-01"))).toEqual(["2026-11-01", "2026-12-01", "2027-01-01"]);
+  });
+});
+
+describe("expansion cache — FLT-FCT-10", () => {
+  it("expanding the same schedule over the same window again reuses the frozen result", () => {
+    const s: Schedule = { kind: "weekly", start: d("2020-01-03") };
+    const first = occurrenceDates(s, d("2026-11-05"), d("2027-02-03"));
+    expect(occurrenceDates(s, d("2026-11-05"), d("2027-02-03"))).toBe(first);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(occurrenceDates(s, d("2026-11-06"), d("2027-02-03"))).not.toBe(first);
+    expect(occurrenceDates({ ...s }, d("2026-11-05"), d("2027-02-03"))).toEqual(first);
   });
 });
 
@@ -253,6 +265,33 @@ describe("schedule properties", () => {
         const step = kind === "weekly" ? 7 : 14;
         for (const date of dates) expect(weekday(date)).toBe(weekday(start));
         dates.slice(1).forEach((date, i) => expect(date).toBe(addDays(dates[i], step)));
+      }),
+    );
+  });
+});
+
+// rrule.js is the reference implementation (ADR 0006): the engine's own date arithmetic must give
+// exactly the dates rrule.js gives for the same stored RFC 5545 text.
+function rruleOracle(schedule: Schedule, from: CalendarDate, to: CalendarDate): CalendarDate[] {
+  // rrule.js wants DATE-TIMEs; UTC midnight stands for the day. Its RRuleSet doesn't count a bare
+  // DTSTART as an instance the way RFC 5545 does, so a one-time schedule also gets it as an RDATE.
+  const utc = (value: string) => value.replace(/(\d{8})/g, "$1T000000Z");
+  const lines = scheduleToRRule(schedule).split("\n").map((line) => utc(line.replace(";VALUE=DATE", "")));
+  if (lines.length === 1) lines.push(lines[0].replace("DTSTART", "RDATE"));
+  const at = (date: CalendarDate) => new Date(`${date}T00:00:00Z`);
+  return rrulestr(lines.join("\n"), { forceset: true })
+    .between(at(from), at(to), true)
+    .map((instant) => instant.toISOString().slice(0, 10) as CalendarDate);
+}
+
+describe("rrule.js agreement", () => {
+  it("matches rrule.js on random schedules and windows", () => {
+    fc.assert(
+      fc.property(anySchedule, fc.integer({ min: -60, max: 900 }), fc.integer({ min: 0, max: 120 }), (s, offset, len) => {
+        const origin = s.kind === "once" ? s.date : s.kind === "custom" ? [...s.dates].sort()[0] : s.start;
+        const from = addDays(origin, offset);
+        const to = addDays(from, len);
+        expect(occurrenceDates(s, from, to)).toEqual(rruleOracle(s, from, to));
       }),
     );
   });
