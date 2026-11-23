@@ -57,15 +57,19 @@ export function forecast(input: ForecastInput, mode: ForecastMode): Forecast {
   const zero = money(0, baseCurrency);
 
   const ratesUsed = new Map<string, FxRate>();
+  const rateFor = (currency: string) => input.rates.find((r) => r.from === currency && r.to === baseCurrency);
   const toBase = (value: Money): Money => {
     if (value.currency === baseCurrency) return value;
-    const rate = input.rates.find((r) => r.from === value.currency && r.to === baseCurrency);
+    const rate = rateFor(value.currency);
     if (!rate) throw new Error(`No stored rate from ${value.currency} to ${baseCurrency}`);
     ratesUsed.set(rate.from, rate);
     return convert(value, rate).result;
   };
 
   const accounts = new Map(input.accounts.map((a) => [a.id, a]));
+  // An excluded account with no rate can't be shown in the base currency; its items are left off.
+  const unconvertible = (account: { includeInForecast: boolean; balance: Money }) =>
+    !account.includeInForecast && account.balance.currency !== baseCurrency && !rateFor(account.balance.currency);
   const accountOf = (accountId: string, value: Money) => {
     const account = accounts.get(accountId);
     if (!account) throw new Error(`Unknown account: ${accountId}`);
@@ -94,6 +98,7 @@ export function forecast(input: ForecastInput, mode: ForecastMode): Forecast {
   const items: Item[] = [];
   for (const rule of input.incomes) {
     const account = accountOf(rule.accountId, rule.amount);
+    if (unconvertible(account)) continue;
     for (const o of openOccurrences("income", rule, records, today, end)) {
       const certainty = o.certainty!;
       const excluded = !account.includeInForecast ? "account-excluded" : COUNTED[mode].includes(certainty) ? undefined : "mode";
@@ -102,7 +107,7 @@ export function forecast(input: ForecastInput, mode: ForecastMode): Forecast {
   }
   for (const rule of input.expenses) {
     const account = accountOf(rule.accountId, rule.amount);
-    if (rule.paused) continue; // FLT-EXP-03
+    if (rule.paused || unconvertible(account)) continue; // FLT-EXP-03
     const excluded = account.includeInForecast ? undefined : "account-excluded";
     for (const o of openOccurrences("expense", rule, records, today, end)) {
       items.push({ date: o.date, scheduledDate: o.scheduledDate, status: o.status, ruleType: "expense", ruleId: rule.id, name: rule.name, amount: negate(toBase(o.amount)), excluded });
