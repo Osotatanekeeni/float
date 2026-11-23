@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // FLT-PWA-08: responsive at 375, 768, 1024 and 1440 px with no horizontal scroll.
 const publicPages = ["/sign-in", "/sign-in/check-email", "/design-system", "/~offline"];
-const appPages = ["/home", "/timeline", "/accounts", "/more", "/forecast"];
+const appPages = ["/home", "/safe-to-spend", "/timeline", "/accounts", "/more", "/forecast"];
 
 const noHorizontalScroll = async (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
