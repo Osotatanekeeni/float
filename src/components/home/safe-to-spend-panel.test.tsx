@@ -63,6 +63,11 @@ describe("SafeToSpendPanel — FLT-FCT-07, 09, FLT-COM-04", () => {
     expect(screen.getByText(/EUR rate is from 1 Oct/i)).toBeInTheDocument();
   });
 
+  it("links to how the figure is worked out (DESIGN.md 7.1)", () => {
+    render(<SafeToSpendPanel summary={homeSummary(snapshotFixture())} />);
+    expect(screen.getByRole("link", { name: /see how this is worked out/i })).toHaveAttribute("href", "/safe-to-spend");
+  });
+
   it("has no accessibility violations", async () => {
     const { container } = render(<SafeToSpendPanel summary={homeSummary(snapshotFixture())} />);
     expect((await axe(container)).violations).toEqual([]);

@@ -1,4 +1,5 @@
-import { CircleAlert, TriangleAlert } from "lucide-react";
+import { ChevronRight, CircleAlert, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { formatDay } from "@/lib/format-date";
 import { formatMoney } from "@/lib/format-money";
 import type { HomeSummary } from "@/lib/home/home-summary";
@@ -59,7 +60,13 @@ export function SafeToSpendPanel({ summary }: { summary: HomeSummary }) {
         </p>
       ))}
 
-      <p className="text-xs text-ink-2">An estimate based on your data, not financial advice.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-ink-2">An estimate based on your data, not financial advice.</p>
+        <Link href="/safe-to-spend" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline">
+          See how this is worked out
+          <ChevronRight aria-hidden className="size-4" />
+        </Link>
+      </div>
     </section>
   );
 }
