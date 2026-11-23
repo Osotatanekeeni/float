@@ -23,3 +23,12 @@ describe("formatMoney (whole units, never minor units)", () => {
     expect(formatMoney(-20, "NGN")).toBe("₦0");
   });
 });
+
+describe("formatSignedMoney", () => {
+  it("uses a plus for money in and a true minus sign for money out", async () => {
+    const { formatSignedMoney } = await import("./format-money");
+    expect(formatSignedMoney(15_000_000, "NGN")).toBe("+₦150,000");
+    expect(formatSignedMoney(-3_000_000, "NGN")).toBe("−₦30,000");
+    expect(formatSignedMoney(0, "NGN")).toBe("₦0");
+  });
+});
