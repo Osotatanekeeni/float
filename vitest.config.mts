@@ -9,7 +9,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["packages/engine/src/**/*.ts"],
-      exclude: ["**/*.test.ts", "**/index.ts"],
+      exclude: ["**/*.test.ts", "**/*.bench.ts", "**/index.ts"],
       thresholds: { lines: 95, branches: 95, functions: 95, statements: 95 },
     },
     projects: [

@@ -1,25 +1,13 @@
-import { RRule, Weekday } from "rrule";
-import { addDays, calendarDate, compareDates, daysBetween, type CalendarDate } from "../dates";
+import { addDays, calendarDate, compareDates, daysBetween, daysInMonth, type CalendarDate } from "../dates";
 
 /** When a scheduled item falls due (FLT-INC-02). Weekly and biweekly repeat on the start's weekday. */
 export type Schedule =
-  | { kind: "once"; date: CalendarDate }
-  | { kind: "daily" | "weekly" | "biweekly"; start: CalendarDate; end?: CalendarDate }
-  | { kind: "monthly"; start: CalendarDate; end?: CalendarDate; day: number | "last-working-day" }
-  | { kind: "custom"; dates: CalendarDate[] };
+  | { readonly kind: "once"; readonly date: CalendarDate }
+  | { readonly kind: "daily" | "weekly" | "biweekly"; readonly start: CalendarDate; readonly end?: CalendarDate }
+  | { readonly kind: "monthly"; readonly start: CalendarDate; readonly end?: CalendarDate; readonly day: number | "last-working-day" }
+  | { readonly kind: "custom"; readonly dates: readonly CalendarDate[] };
 
 type Repeating = Exclude<Schedule, { kind: "once" } | { kind: "custom" }>;
-
-const WORKING_DAYS = [RRule.MO, RRule.TU, RRule.WE, RRule.TH, RRule.FR];
-
-// rrule.js runs on UTC instants with no TZID, so UTC midnight stands for the calendar day.
-function toInstant(date: CalendarDate): Date {
-  return new Date(`${date}T00:00:00Z`);
-}
-
-function fromInstant(instant: Date): CalendarDate {
-  return instant.toISOString().slice(0, 10) as CalendarDate;
-}
 
 function toICal(date: CalendarDate): string {
   return date.replaceAll("-", "");
@@ -30,7 +18,7 @@ function fromICal(value: string): CalendarDate {
   return calendarDate(`${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`);
 }
 
-function uniqueSorted(dates: CalendarDate[]): CalendarDate[] {
+function uniqueSorted(dates: readonly CalendarDate[]): CalendarDate[] {
   return [...new Set(dates)].sort(compareDates);
 }
 
@@ -151,46 +139,54 @@ export function scheduleFromRRule(text: string): Schedule {
   return parseRule(start, rrule[1]);
 }
 
-// rrule.js iterates from DTSTART, so an old rule would walk years to reach the window. Start
-// iterating at the window instead, on a boundary that keeps the rule's phase.
-function iterationStart(schedule: Repeating, from: CalendarDate): CalendarDate {
-  if (compareDates(from, schedule.start) <= 0) return schedule.start;
-  switch (schedule.kind) {
-    case "daily":
-      return from;
-    case "weekly":
-    case "biweekly": {
-      const step = schedule.kind === "weekly" ? 7 : 14;
-      return addDays(schedule.start, Math.floor(daysBetween(schedule.start, from) / step) * step);
-    }
-    case "monthly":
-      return `${from.slice(0, 8)}01` as CalendarDate;
-  }
+function dateOf(year: number, month: number, day: number): CalendarDate {
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}` as CalendarDate;
 }
 
-function toRRule(schedule: Repeating, from: CalendarDate): RRule {
-  const freq = schedule.kind === "daily" ? RRule.DAILY : schedule.kind === "monthly" ? RRule.MONTHLY : RRule.WEEKLY;
-  const options: ConstructorParameters<typeof RRule>[0] = {
-    freq,
-    dtstart: toInstant(iterationStart(schedule, from)),
-    interval: schedule.kind === "biweekly" ? 2 : 1,
-    until: schedule.end ? toInstant(schedule.end) : null,
-  };
+function isWeekend(year: number, month: number, day: number): boolean {
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return weekday === 0 || weekday === 6;
+}
+
+function dueDayInMonth(year: number, month: number, day: number | "last-working-day"): number {
+  const length = daysInMonth(year, month);
+  if (day !== "last-working-day") return Math.min(day, length);
+  let last = length;
+  while (isWeekend(year, month, last)) last--;
+  return last;
+}
+
+// Plain date arithmetic for the six schedule types. rrule.js is the reference these are tested
+// against (ADR 0006); expanding through it was too slow for FLT-FCT-10.
+function expandRepeating(schedule: Repeating, from: CalendarDate, to: CalendarDate): CalendarDate[] {
+  const first = compareDates(from, schedule.start) > 0 ? from : schedule.start;
+  const last = schedule.end && compareDates(schedule.end, to) < 0 ? schedule.end : to;
+  const dates: CalendarDate[] = [];
+  if (compareDates(first, last) > 0) return dates;
+
   if (schedule.kind === "monthly") {
-    if (schedule.day === "last-working-day") {
-      options.byweekday = WORKING_DAYS as Weekday[];
-      options.bysetpos = [-1];
-    } else {
-      Object.assign(options, monthDays(schedule.day));
+    let [year, month] = first.split("-").map(Number);
+    for (;;) {
+      const date = dateOf(year, month, dueDayInMonth(year, month, schedule.day));
+      if (compareDates(date, last) > 0) return dates;
+      if (compareDates(date, first) >= 0) dates.push(date);
+      [year, month] = month === 12 ? [year + 1, 1] : [year, month + 1];
     }
   }
-  return new RRule(options);
+
+  const step = schedule.kind === "daily" ? 1 : schedule.kind === "weekly" ? 7 : 14;
+  const skipped = Math.ceil(daysBetween(schedule.start, first) / step) * step;
+  for (let date = addDays(schedule.start, skipped); compareDates(date, last) <= 0; date = addDays(date, step)) {
+    dates.push(date);
+  }
+  return dates;
 }
 
-/** Due dates of `schedule` from `from` to `to`, both inclusive, ascending and without repeats. */
-export function occurrenceDates(schedule: Schedule, from: CalendarDate, to: CalendarDate): CalendarDate[] {
-  if (compareDates(from, to) > 0) throw new Error("Invalid window: from is after to");
-  validate(schedule);
+// Schedules are immutable, so expansions are memoised per schedule object and window. A forecast
+// and Safe-to-Spend share rules, and a scenario keeps every rule it doesn't change (FLT-FCT-10).
+const cache = new WeakMap<Schedule, Map<string, readonly CalendarDate[]>>();
+
+function expand(schedule: Schedule, from: CalendarDate, to: CalendarDate): CalendarDate[] {
   const inWindow = (date: CalendarDate) => compareDates(date, from) >= 0 && compareDates(date, to) <= 0;
   switch (schedule.kind) {
     case "once":
@@ -198,6 +194,19 @@ export function occurrenceDates(schedule: Schedule, from: CalendarDate, to: Cale
     case "custom":
       return uniqueSorted(schedule.dates).filter(inWindow);
     default:
-      return toRRule(schedule, from).between(toInstant(from), toInstant(to), true).map(fromInstant);
+      return expandRepeating(schedule, from, to);
   }
+}
+
+/** Due dates of `schedule` from `from` to `to`, both inclusive, ascending and without repeats. */
+export function occurrenceDates(schedule: Schedule, from: CalendarDate, to: CalendarDate): readonly CalendarDate[] {
+  if (compareDates(from, to) > 0) throw new Error("Invalid window: from is after to");
+  const key = `${from}/${to}`;
+  const hit = cache.get(schedule)?.get(key);
+  if (hit) return hit;
+  validate(schedule);
+  const dates = Object.freeze(expand(schedule, from, to));
+  if (!cache.has(schedule)) cache.set(schedule, new Map());
+  cache.get(schedule)!.set(key, dates);
+  return dates;
 }
