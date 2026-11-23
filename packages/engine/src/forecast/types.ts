@@ -20,6 +20,8 @@ export interface IncomeRule {
   readonly amount: Money;
   readonly schedule: Schedule;
   readonly certainty: Certainty;
+  /** When Float started tracking the rule; occurrences before it are never overdue. */
+  readonly trackedFrom?: CalendarDate;
 }
 
 export interface ExpenseRule {
@@ -29,6 +31,26 @@ export interface ExpenseRule {
   readonly amount: Money;
   readonly schedule: Schedule;
   readonly paused?: boolean;
+  /** When Float started tracking the rule; occurrences before it are never overdue. */
+  readonly trackedFrom?: CalendarDate;
+}
+
+/**
+ * What the user recorded about one dated instance of a rule (PRD: occurrences table). Income can be
+ * received, late or missed (FLT-INC-04); expenses paid, skipped or late (FLT-EXP-02). "expected"
+ * keeps the occurrence open and only applies the overrides.
+ */
+export interface OccurrenceRecord {
+  readonly ruleType: "income" | "expense";
+  readonly ruleId: string;
+  readonly scheduledDate: CalendarDate;
+  readonly status: "expected" | "received" | "late" | "missed" | "paid" | "skipped";
+  /** The new expected date, for "late". */
+  readonly rescheduledTo?: CalendarDate;
+  /** In the rule's currency. */
+  readonly overrideAmount?: Money;
+  /** Income only (FLT-INC-03). */
+  readonly overrideCertainty?: Certainty;
 }
 
 /** Money held in one account toward a commitment (FLT-COM-01). */
@@ -56,6 +78,7 @@ export interface ForecastInput {
   readonly expenses: readonly ExpenseRule[];
   readonly commitments: readonly Commitment[];
   readonly reservations: readonly Reservation[];
+  readonly occurrences?: readonly OccurrenceRecord[];
 }
 
 export type ExclusionReason = "mode" | "account-excluded";
@@ -65,6 +88,10 @@ export interface TimelineEntry {
   readonly date: CalendarDate;
   readonly ruleType: "income" | "expense";
   readonly ruleId: string;
+  /** The rule's own date for this occurrence; the key for recording what happened. */
+  readonly scheduledDate: CalendarDate;
+  /** "late": moved to a new date. "overdue": its date has passed unmarked, so it sits on today. */
+  readonly status?: "late" | "overdue";
   readonly name: string;
   readonly certainty?: Certainty;
   /** Signed: income positive, expense negative. */

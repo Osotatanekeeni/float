@@ -1,6 +1,6 @@
 import { addDays, compareDates, daysBetween, type CalendarDate } from "../dates";
 import { add, convert, money, negate, subtract, sum, type FxRate, type Money } from "../money";
-import { occurrenceDates } from "../schedule";
+import { indexRecords, openOccurrences } from "./occurrences";
 import type {
   Certainty,
   DayBalance,
@@ -25,6 +25,8 @@ interface Item {
   date: CalendarDate;
   ruleType: "income" | "expense";
   ruleId: string;
+  scheduledDate: CalendarDate;
+  status?: "late" | "overdue";
   name: string;
   certainty?: Certainty;
   amount: Money; // signed, base currency
@@ -36,7 +38,8 @@ function byTimelineOrder(a: Item, b: Item): number {
     compareDates(a.date, b.date) ||
     (a.ruleType === b.ruleType ? 0 : a.ruleType === "income" ? -1 : 1) ||
     (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) ||
-    (a.ruleId < b.ruleId ? -1 : a.ruleId > b.ruleId ? 1 : 0)
+    (a.ruleId < b.ruleId ? -1 : a.ruleId > b.ruleId ? 1 : 0) ||
+    compareDates(a.scheduledDate, b.scheduledDate)
   );
 }
 
@@ -87,22 +90,22 @@ export function forecast(input: ForecastInput, mode: ForecastMode): Forecast {
     if (c.linkedExpenseRuleId) paidFrom.set(c.linkedExpenseRuleId, [...(paidFrom.get(c.linkedExpenseRuleId) ?? []), c.id]);
   }
 
+  const records = indexRecords(input.occurrences ?? []);
   const items: Item[] = [];
   for (const rule of input.incomes) {
     const account = accountOf(rule.accountId, rule.amount);
-    const excluded = !account.includeInForecast ? "account-excluded" : COUNTED[mode].includes(rule.certainty) ? undefined : "mode";
-    const amount = toBase(rule.amount);
-    for (const date of occurrenceDates(rule.schedule, today, end)) {
-      items.push({ date, ruleType: "income", ruleId: rule.id, name: rule.name, certainty: rule.certainty, amount, excluded });
+    for (const o of openOccurrences("income", rule, records, today, end)) {
+      const certainty = o.certainty!;
+      const excluded = !account.includeInForecast ? "account-excluded" : COUNTED[mode].includes(certainty) ? undefined : "mode";
+      items.push({ date: o.date, scheduledDate: o.scheduledDate, status: o.status, ruleType: "income", ruleId: rule.id, name: rule.name, certainty, amount: toBase(o.amount), excluded });
     }
   }
   for (const rule of input.expenses) {
     const account = accountOf(rule.accountId, rule.amount);
     if (rule.paused) continue; // FLT-EXP-03
     const excluded = account.includeInForecast ? undefined : "account-excluded";
-    const amount = negate(toBase(rule.amount));
-    for (const date of occurrenceDates(rule.schedule, today, end)) {
-      items.push({ date, ruleType: "expense", ruleId: rule.id, name: rule.name, amount, excluded });
+    for (const o of openOccurrences("expense", rule, records, today, end)) {
+      items.push({ date: o.date, scheduledDate: o.scheduledDate, status: o.status, ruleType: "expense", ruleId: rule.id, name: rule.name, amount: negate(toBase(o.amount)), excluded });
     }
   }
   items.sort(byTimelineOrder);
