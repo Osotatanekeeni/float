@@ -6,6 +6,7 @@ import { auth, signIn, signOut } from "@/auth";
 import { getAdminDb } from "@/db/admin";
 import { signInSchema } from "@/lib/schemas/auth";
 import { sessionCookieName } from "@/server/auth/config";
+import { TOLU_EMAIL } from "@/db/seed/tolu";
 import { assertDevLoginEnabled, createDevSession } from "@/server/auth/dev-login";
 import { requireUserId } from "@/server/auth/guard";
 import { isOverSignInLimit } from "@/server/auth/rate-limit";
@@ -40,10 +41,9 @@ export async function signOutEverywhereAction() {
   redirect("/sign-in");
 }
 
-/** Development shortcut (see dev-login.ts). Throws anywhere but local `next dev`. */
-export async function devSignInAction() {
+async function signInDevProfile(profile?: { email: string; name: string }) {
   assertDevLoginEnabled(process.env);
-  const { token, expires } = await createDevSession(getAdminDb(), new Date());
+  const { token, expires } = await createDevSession(getAdminDb(), new Date(), profile);
   (await cookies()).set(sessionCookieName(false), token, {
     httpOnly: true,
     sameSite: "lax",
@@ -52,4 +52,14 @@ export async function devSignInAction() {
     expires,
   });
   redirect("/home");
+}
+
+/** Development shortcut (see dev-login.ts). Throws anywhere but local `next dev`. */
+export async function devSignInAction() {
+  await signInDevProfile();
+}
+
+/** Signs in as Tolu, the demo profile created by `pnpm db:seed`. Development only. */
+export async function devDemoSignInAction() {
+  await signInDevProfile({ email: TOLU_EMAIL, name: "Tolu" });
 }

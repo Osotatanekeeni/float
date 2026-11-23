@@ -1,6 +1,6 @@
 import { isDevLoginEnabled } from "@/server/auth/dev-login";
 import { Button } from "@/components/ui/button";
-import { devSignInAction } from "./actions";
+import { devDemoSignInAction, devSignInAction } from "./actions";
 
 /** A local-development shortcut. It renders nothing unless running under `next dev`. */
 export function DevSignIn() {
@@ -10,8 +10,11 @@ export function DevSignIn() {
       <Button type="submit" variant="outline">
         Continue as dev user
       </Button>
+      <Button type="submit" variant="ghost" formAction={devDemoSignInAction}>
+        Continue as Tolu (demo data)
+      </Button>
       <p className="text-[0.8125rem] text-ink-muted">
-        Development only. Skips the email link; this button does not exist in production.
+        Development only. Skips the email link; this button does not exist in production. Run pnpm db:seed first to fill Tolu&apos;s accounts.
       </p>
     </form>
   );

@@ -16,6 +16,14 @@ afterAll(async () => {
 
 const now = new Date("2026-11-08T10:00:00Z");
 
+describe("createDevSession as another profile", () => {
+  it("signs in the named user instead of the dev user", async () => {
+    const { userId } = await createDevSession(admin.db, now, { email: "tolu-demo@float.test", name: "Tolu" });
+    const { rows } = await pool.query("SELECT email, name FROM users WHERE id = $1", [userId]);
+    expect(rows[0]).toEqual({ email: "tolu-demo@float.test", name: "Tolu" });
+  });
+});
+
 describe("createDevSession", () => {
   it("creates the dev user once and reuses it on every call", async () => {
     const a = await createDevSession(admin.db, now);

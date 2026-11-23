@@ -44,12 +44,13 @@ export async function listAccounts(tx: Tx, userId: string) {
 }
 
 /** Newest first. Empty for an account the caller does not own. */
-export async function listAccountTransactions(tx: Tx, userId: string, accountId: string) {
+export async function listAccountTransactions(tx: Tx, userId: string, accountId: string, limit = 200) {
   return tx
     .select()
     .from(transactions)
     .where(and(eq(transactions.accountId, accountId), eq(transactions.userId, userId)))
-    .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id));
+    .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
+    .limit(limit);
 }
 
 /** FLT-ACC-02: the balance is always derived from the transactions, so it cannot drift. */

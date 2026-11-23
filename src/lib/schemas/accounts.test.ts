@@ -7,6 +7,10 @@ describe("createAccountSchema", () => {
     expect(parsed).toEqual({ name: "Current", type: "bank", currency: "NGN", openingBalance: "0" });
   });
 
+  it("treats a blank opening balance as zero", () => {
+    expect(createAccountSchema.parse({ name: "a", type: "bank", currency: "NGN", openingBalance: "  " }).openingBalance).toBe("0");
+  });
+
   it("enforces name 1-60 characters and ISO 4217 currency", () => {
     expect(createAccountSchema.safeParse({ name: "", type: "bank", currency: "NGN" }).success).toBe(false);
     expect(createAccountSchema.safeParse({ name: "x".repeat(61), type: "bank", currency: "NGN" }).success).toBe(false);
@@ -27,9 +31,17 @@ describe("other inputs", () => {
 
   it("requires uuids and a positive amount for a transfer", () => {
     const id = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
-    expect(transferSchema.safeParse({ fromAccountId: id, toAccountId: id, amount: "10" }).success).toBe(true);
+    const other = "7a9619ff-8b86-4011-b42d-00c04fc964aa";
+    expect(transferSchema.safeParse({ fromAccountId: id, toAccountId: other, amount: "10" }).success).toBe(true);
     expect(transferSchema.safeParse({ fromAccountId: "nope", toAccountId: id, amount: "10" }).success).toBe(false);
-    expect(transferSchema.safeParse({ fromAccountId: id, toAccountId: id, amount: "" }).success).toBe(false);
+    expect(transferSchema.safeParse({ fromAccountId: id, toAccountId: other, amount: "" }).success).toBe(false);
+  });
+
+  it("rejects a transfer to the same account", () => {
+    const id = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
+    const parsed = transferSchema.safeParse({ fromAccountId: id, toAccountId: id, amount: "10" });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]).toMatchObject({ path: ["toAccountId"], message: "Choose two different accounts" });
   });
 
   it("only allows the forecast flag to be patched", () => {

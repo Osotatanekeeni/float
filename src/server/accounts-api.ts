@@ -1,7 +1,6 @@
-import type { Db } from "@/db/client";
+import type { Db, Tx } from "@/db/client";
 import { withUser } from "@/db/client";
 import {
-  accountBalance,
   correctBalance,
   createAccountWithOpeningBalance,
   getAccount,
@@ -61,10 +60,13 @@ function decodeCursor(cursor: string): { createdAt: string; id: string } | undef
 
 const notFound = () => fail(404, "not_found", "Account not found");
 
-/** The accounts endpoints as plain functions of (user, input), so route handlers stay thin and tests hit real rows. */
+/**
+ * The accounts endpoints as plain functions of (user, input), so route handlers stay thin and tests hit
+ * real rows. Each call is one transaction: every extra one costs several network round trips.
+ */
 export function accountsApi(db: Db) {
-  const today = async (userId: string, given?: string) =>
-    given ?? todayIn((await withUser(db, userId, (tx) => getProfile(tx, userId)))?.timezone ?? "UTC", new Date());
+  const today = async (tx: Tx, userId: string, given?: string) =>
+    given ?? todayIn((await getProfile(tx, userId))?.timezone ?? "UTC", new Date());
 
   return {
     async list(userId: string, query: unknown): Promise<ApiResult> {
@@ -82,14 +84,13 @@ export function accountsApi(db: Db) {
       if (!p.ok) return p.result;
       const opening = toMinor(p.data.openingBalance, p.data.currency, "openingBalance");
       if (!opening.ok) return opening.result;
-      const date = await today(userId, p.data.date);
-      const created = await withUser(db, userId, (tx) =>
+      const created = await withUser(db, userId, async (tx) =>
         createAccountWithOpeningBalance(tx, userId, {
           name: p.data.name,
           type: p.data.type,
           currency: p.data.currency,
           openingBalanceMinor: opening.minor,
-          date,
+          date: await today(tx, userId, p.data.date),
         }),
       );
       return { status: 201, body: { ...created, balanceMinor: opening.minor } };
@@ -98,16 +99,16 @@ export function accountsApi(db: Db) {
     async correct(userId: string, accountId: string, input: unknown): Promise<ApiResult> {
       const p = parseBody(correctionSchema, input);
       if (!p.ok) return p.result;
-      const account = await withUser(db, userId, (tx) => getAccount(tx, userId, accountId));
-      if (!account) return notFound();
-      const entered = toMinor(p.data.balance, account.currency, "balance");
-      if (!entered.ok) return entered.result;
-      const date = await today(userId, p.data.date);
-      const result = await withUser(db, userId, async (tx) => {
+      return withUser(db, userId, async (tx): Promise<ApiResult> => {
+        const account = await getAccount(tx, userId, accountId);
+        if (!account) return notFound();
+        const entered = toMinor(p.data.balance, account.currency, "balance");
+        if (!entered.ok) return entered.result;
+        const date = await today(tx, userId, p.data.date);
         const done = await correctBalance(tx, userId, accountId, { enteredMinor: entered.minor, date });
-        return done && { ...done, balanceMinor: (await accountBalance(tx, userId, accountId)) ?? 0 };
+        if (!done) return notFound();
+        return { status: 200, body: { ...done, balanceMinor: entered.minor } };
       });
-      return result ? { status: 200, body: result } : notFound();
     },
 
     async patch(userId: string, accountId: string, input: unknown): Promise<ApiResult> {
@@ -120,28 +121,27 @@ export function accountsApi(db: Db) {
     async transfer(userId: string, input: unknown): Promise<ApiResult> {
       const p = parseBody(transferSchema, input);
       if (!p.ok) return p.result;
-      const source = await withUser(db, userId, (tx) => getAccount(tx, userId, p.data.fromAccountId));
-      if (!source) return notFound();
-      const sent = toMinor(p.data.amount, source.currency, "amount");
-      if (!sent.ok) return sent.result;
-      const date = await today(userId, p.data.date);
-      const result = await withUser(db, userId, (tx) =>
-        createTransfer(tx, userId, {
+      return withUser(db, userId, async (tx): Promise<ApiResult> => {
+        const source = await getAccount(tx, userId, p.data.fromAccountId);
+        if (!source) return notFound();
+        const sent = toMinor(p.data.amount, source.currency, "amount");
+        if (!sent.ok) return sent.result;
+        const result = await createTransfer(tx, userId, {
           fromAccountId: p.data.fromAccountId,
           toAccountId: p.data.toAccountId,
           amountMinor: sent.minor,
-          date,
+          date: await today(tx, userId, p.data.date),
           rate: p.data.rate,
-        }),
-      );
-      if (result.ok) return { status: 201, body: result };
-      const map = {
-        not_found: fail(404, "not_found", "Account not found"),
-        same_account: fail(422, "validation_failed", "Choose two different accounts", { toAccountId: "Choose a different account" }),
-        invalid_amount: fail(422, "validation_failed", "Enter an amount above zero", { amount: "Enter an amount above zero" }),
-        rate_required: fail(422, "rate_required", "Enter the exchange rate for this transfer", { rate: "Enter a rate" }),
-      } as const;
-      return map[result.reason];
+        });
+        if (result.ok) return { status: 201, body: result };
+        const map = {
+          not_found: fail(404, "not_found", "Account not found"),
+          same_account: fail(422, "validation_failed", "Choose two different accounts", { toAccountId: "Choose a different account" }),
+          invalid_amount: fail(422, "validation_failed", "Enter an amount above zero", { amount: "Enter an amount above zero" }),
+          rate_required: fail(422, "rate_required", "Enter the exchange rate for this transfer", { rate: "Enter a rate" }),
+        } as const;
+        return map[result.reason];
+      });
     },
   };
 }

@@ -12,7 +12,7 @@ export const createAccountSchema = z.object({
   name: z.string().trim().min(1, "Enter a name").max(60, "Use 60 characters or fewer"),
   type: z.enum(accountTypes),
   currency: z.string().refine(isCurrencyCode, "Use a supported ISO 4217 code such as NGN"),
-  openingBalance: amount.default("0"),
+  openingBalance: z.string().trim().max(32).transform((value) => value || "0").default("0"),
   date: date.optional(),
 });
 
@@ -20,13 +20,15 @@ export const correctionSchema = z.object({ balance: amount, date: date.optional(
 
 export const patchAccountSchema = z.object({ includeInForecast: z.boolean() });
 
-export const transferSchema = z.object({
-  fromAccountId: z.uuid(),
-  toAccountId: z.uuid(),
-  amount,
-  date: date.optional(),
-  rate: z.object({ value: amount, effectiveDate: date }).optional(),
-});
+export const transferSchema = z
+  .object({
+    fromAccountId: z.uuid("Choose an account"),
+    toAccountId: z.uuid("Choose an account"),
+    amount: z.string().trim().min(1, "Enter an amount").max(32),
+    date: date.optional(),
+    rate: z.object({ value: amount, effectiveDate: date }).optional(),
+  })
+  .refine((t) => t.fromAccountId !== t.toAccountId, { path: ["toAccountId"], message: "Choose two different accounts" });
 
 export const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),

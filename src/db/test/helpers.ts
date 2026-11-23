@@ -12,7 +12,8 @@ export function testUrl(): string {
 
 /** Owner connection that bypasses RLS: used only to seed and to inspect, never as "the app". */
 export function adminPool(): Pool {
-  return new Pool({ connectionString: testUrl(), max: 2 });
+  // Neon drops idle connections; closing ours early (and keeping TCP alive) avoids reusing a dead one.
+  return new Pool({ connectionString: testUrl(), max: 2, idleTimeoutMillis: 5_000, keepAlive: true });
 }
 
 /** The application path: Drizzle over a pool, queried through withUser. */
