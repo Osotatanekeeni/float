@@ -18,7 +18,7 @@ describe("accessDecision (deny by default; the server still checks every route)"
   });
 
   it("answers 401 (not a redirect) for signed-out API calls", () => {
-    for (const path of ["/api/me", "/api/accounts", "/api/snapshot"]) {
+    for (const path of ["/api/me", "/api/accounts", "/api/snapshot", "/api/income", "/api/expenses/123"]) {
       expect(accessDecision(path, signedOut), path).toBe("unauthorized");
     }
   });

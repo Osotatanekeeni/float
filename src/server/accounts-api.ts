@@ -8,7 +8,8 @@ import {
   setIncludeInForecast,
 } from "@/db/repos/accounts";
 import { createTransfer } from "@/db/repos/transfers";
-import { todayIn, parseMajor } from "@float/engine";
+import { todayIn } from "@float/engine";
+import { decodeCursor, encodeCursor, fail, parseBody, toMinor, type ApiResult } from "@/server/api-helpers";
 import {
   correctionSchema,
   createAccountSchema,
@@ -17,46 +18,6 @@ import {
   transferSchema,
 } from "@/lib/schemas/accounts";
 import { getProfile } from "@/server/users";
-import type { ZodType } from "zod";
-
-export interface ApiResult {
-  status: number;
-  body: unknown;
-}
-
-const fail = (status: number, code: string, message: string, fields?: Record<string, string>): ApiResult => ({
-  status,
-  body: { code, message, ...(fields && { fields }) },
-});
-
-function parseBody<T>(schema: ZodType<T>, input: unknown): { ok: true; data: T } | { ok: false; result: ApiResult } {
-  const parsed = schema.safeParse(input);
-  if (parsed.success) return { ok: true, data: parsed.data };
-  const fields: Record<string, string> = {};
-  for (const issue of parsed.error.issues) fields[String(issue.path[0] ?? "form")] ??= issue.message;
-  return { ok: false, result: fail(422, "validation_failed", "Check the highlighted fields", fields) };
-}
-
-function toMinor(value: string, currency: string, field: string): { ok: true; minor: number } | { ok: false; result: ApiResult } {
-  try {
-    return { ok: true, minor: parseMajor(value, currency).amountMinor };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Enter a valid amount";
-    return { ok: false, result: fail(422, "validation_failed", "Check the highlighted fields", { [field]: message }) };
-  }
-}
-
-const encodeCursor = (a: { cursorKey: string; id: string }) =>
-  Buffer.from(JSON.stringify({ c: a.cursorKey, id: a.id })).toString("base64url");
-
-function decodeCursor(cursor: string): { createdAt: string; id: string } | undefined {
-  try {
-    const { c, id } = JSON.parse(Buffer.from(cursor, "base64url").toString());
-    return typeof c === "string" && /^\d{4}-\d{2}-\d{2} [\d:.]+(\+|-)\d{2}(:\d{2})?$/.test(c) && /^[0-9a-f-]{36}$/.test(id) ? { createdAt: c, id } : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 const notFound = () => fail(404, "not_found", "Account not found");
 
