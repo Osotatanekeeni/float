@@ -1,6 +1,5 @@
 // Placeholder screens the navigation points at. Each is replaced by its real screen in a later milestone.
 export const sections = {
-  timeline: { title: "Timeline", description: "Money in and out over the next 90 days arrives with the core screens." },
   accounts: { title: "Accounts", description: "Your accounts, balances and transactions arrive with the core screens." },
   add: { title: "Add", description: "Quick entry for income, expenses, transfers and commitments arrives with the core screens." },
   more: { title: "More", description: "" },

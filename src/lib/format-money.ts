@@ -26,3 +26,9 @@ function formatterFor(currency: string) {
 export function formatMoney(amountMinor: number, currency: string): string {
   return formatterFor(currency).format(toMajorString(money(amountMinor, currency)) as unknown as number);
 }
+
+/** "+₦150,000" for money in, "−₦30,000" (U+2212, not a hyphen) for money out. */
+export function formatSignedMoney(amountMinor: number, currency: string): string {
+  const magnitude = formatMoney(Math.abs(amountMinor), currency);
+  return amountMinor > 0 ? `+${magnitude}` : amountMinor < 0 ? `−${magnitude}` : magnitude;
+}
