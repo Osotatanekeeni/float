@@ -5,7 +5,7 @@ import { getAccount } from "@/db/repos/accounts";
 import { commitImport, existingFingerprints } from "@/db/repos/imports";
 import { buildPreview, detectMapping, parseCsv, type PreviewRow } from "@/lib/csv-import";
 import { importInputSchema } from "@/lib/schemas/imports";
-import type { ApiResult } from "@/server/accounts-api";
+import type { ApiResult } from "@/server/api-helpers";
 
 const fail = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): ApiResult => ({
   status,

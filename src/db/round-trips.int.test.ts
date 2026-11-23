@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withUser } from "@/db/client";
 import { accountsApi } from "@/server/accounts-api";
+import { rulesApi } from "@/server/rules-api";
 import { adminPool, appDb, seedUser } from "@/db/test/helpers";
 
 // Every statement is a network round trip to Neon. A request that opens several transactions, or a
@@ -59,5 +60,20 @@ describe("round trips", () => {
 
     const other = (await api.create(alice, { name: "RT2", type: "bank", currency: "NGN" })).body as { id: string };
     expect((await run(() => api.transfer(alice, { fromAccountId: id, toAccountId: other.id, amount: "1" }))).begins).toBe(1);
+  });
+
+  it("each income and expense call uses exactly one transaction", async () => {
+    const account = ((await accountsApi(app.db).create(alice, { name: "RT rules", type: "bank", currency: "NGN" })).body as { id: string }).id;
+    for (const [type, body] of [
+      ["income", { name: "Pay", accountId: account, amount: "10", certainty: "confirmed", schedule: { kind: "once", date: "2026-12-01" } }],
+      ["expense", { name: "Bill", accountId: account, amount: "10", kind: "bill", schedule: { kind: "once", date: "2026-12-01" } }],
+    ] as const) {
+      const api = rulesApi(app.db, type);
+      let id = "";
+      expect((await run(async () => { id = ((await api.create(alice, body)).body as { id: string }).id; })).begins).toBe(1);
+      expect((await run(() => api.list(alice, {}))).begins).toBe(1);
+      expect((await run(() => api.patch(alice, id, { name: "Renamed" }))).begins).toBe(1);
+      expect((await run(() => api.remove(alice, id))).begins).toBe(1);
+    }
   });
 });

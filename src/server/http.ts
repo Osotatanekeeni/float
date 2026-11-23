@@ -1,8 +1,9 @@
 import { apiError } from "@/lib/api-error";
-import type { ApiResult } from "@/server/accounts-api";
+import type { ApiResult } from "@/server/api-helpers";
 
 /** Maps a service result to a response using the shared error shape ({ code, message, fields?, requestId }). */
 export function respond(result: ApiResult, request: Request): Response {
+  if (result.status === 204) return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   if (result.status < 400) {
     return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
   }
