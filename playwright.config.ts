@@ -27,7 +27,9 @@ export default defineConfig({
   webServer: {
     // Production build, so the service worker is real; pointed at the Neon test branch. Vercel trusts its own
     // host automatically; a local production server has to be told.
-    command: `pnpm build && pnpm exec next start -p ${PORT}`,
+    // exec, and the binary rather than pnpm exec: Playwright stops the server by killing its process group,
+    // and a pnpm wrapper left next-server outside it, so the run hung after the last test.
+    command: `pnpm build && exec ./node_modules/.bin/next start -p ${PORT}`,
     url: `http://localhost:${PORT}/sign-in`,
     timeout: 300_000,
     reuseExistingServer: !process.env.CI, // locally, start the server once and iterate on tests
