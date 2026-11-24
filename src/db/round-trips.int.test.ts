@@ -4,6 +4,7 @@ import { withUser } from "@/db/client";
 import { accountsApi } from "@/server/accounts-api";
 import { rulesApi } from "@/server/rules-api";
 import { snapshotApi } from "@/server/snapshot-api";
+import { occurrencesApi } from "@/server/occurrences-api";
 import { adminPool, appDb, seedUser } from "@/db/test/helpers";
 
 // Every statement is a network round trip to Neon. A request that opens several transactions, or a
@@ -82,5 +83,12 @@ describe("round trips", () => {
     const { begins, total } = await run(() => snapshotApi(app.db).get(alice));
     expect(begins).toBe(1);
     expect(total).toBe(4); // BEGIN, prologue, the snapshot query, COMMIT
+  });
+
+  it("marking an occurrence paid, with its reservation, is one transaction", async () => {
+    const account = ((await accountsApi(app.db).create(alice, { name: "RT occ", type: "bank", currency: "NGN" })).body as { id: string }).id;
+    const rule = ((await rulesApi(app.db, "expense").create(alice, { name: "Bill", accountId: account, amount: "10", kind: "bill", schedule: { kind: "once", date: "2027-01-05" } })).body as { id: string }).id;
+    const { begins } = await run(() => occurrencesApi(app.db).mark(alice, { ruleType: "expense", ruleId: rule, date: "2027-01-05" }, { status: "paid" }));
+    expect(begins).toBe(1);
   });
 });

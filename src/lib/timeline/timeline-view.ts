@@ -6,6 +6,7 @@ export interface TimelineItem {
   key: string;
   name: string;
   ruleType: "income" | "expense";
+  ruleId: string;
   scheduledDate: string;
   certainty?: Certainty;
   status?: "late" | "overdue";
@@ -53,6 +54,7 @@ export function timelineView(snapshot: Snapshot, mode: ForecastMode): TimelineVi
       key: `${e.ruleType}:${e.ruleId}:${e.scheduledDate}:${index}`,
       name: e.name,
       ruleType: e.ruleType,
+      ruleId: e.ruleId,
       scheduledDate: e.scheduledDate,
       ...(e.certainty && { certainty: e.certainty }),
       ...(e.status && { status: e.status }),
