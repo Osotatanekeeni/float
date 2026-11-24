@@ -7,6 +7,7 @@ import { formatDay } from "@/lib/format-date";
 import { formatMoney, formatSignedMoney } from "@/lib/format-money";
 import type { Snapshot } from "@/lib/snapshot/types";
 import { timelineView, type TimelineItem } from "@/lib/timeline/timeline-view";
+import { OccurrenceActions } from "./occurrence-actions";
 import { cn } from "@/lib/utils";
 
 const MODES: { value: ForecastMode; label: string; hint: string }[] = [
@@ -40,6 +41,7 @@ function Row({ item, mode, currency }: { item: TimelineItem; mode: ForecastMode;
           {item.counted ? null : <StatusPill state="info">Not counted in {modeLabel(mode)}</StatusPill>}
           {item.fromReservationMinor > 0 ? <StatusPill state="available">Paid from reserved money</StatusPill> : null}
         </span>
+        <OccurrenceActions item={item} />
       </div>
       <span className={cn("money shrink-0 font-semibold", item.amountMinor > 0 && item.counted ? "text-status-income-ink" : "text-ink")}>
         {formatSignedMoney(item.amountMinor, currency)}

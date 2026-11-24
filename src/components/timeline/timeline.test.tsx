@@ -2,7 +2,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 import { snapshotFixture } from "@/lib/snapshot/fixtures";
 import { Timeline } from "./timeline";
 
@@ -44,6 +45,12 @@ describe("Timeline — FLT-FCT-01, 02, 03", () => {
   it("says when rent is paid from its reservation", () => {
     render(<Timeline snapshot={snapshotFixture()} />);
     expect(within(screen.getByRole("listitem", { name: /19 Nov/ })).getByText(/paid from reserved money/i)).toBeInTheDocument();
+  });
+
+  it("every row can be recorded, with the right actions for its kind", () => {
+    render(<Timeline snapshot={snapshotFixture()} />);
+    expect(screen.getByRole("button", { name: "Record Salary" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Record Rent" })).toBeInTheDocument();
   });
 
   it("has an empty state when nothing is scheduled", () => {
