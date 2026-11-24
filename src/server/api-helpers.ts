@@ -48,3 +48,8 @@ export function decodeCursor(cursor: string): { createdAt: string; id: string } 
     return undefined;
   }
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ids come from the URL; a malformed one is "not found", never a database error. */
+export const isUuid = (value: string) => UUID.test(value);

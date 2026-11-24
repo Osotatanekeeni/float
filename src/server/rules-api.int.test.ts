@@ -149,6 +149,11 @@ describe("permissions: another user's rows are invisible", () => {
     expect((await admin.query("SELECT certainty FROM income_sources WHERE id = $1", [incomeId])).rows).toEqual([{ certainty: "confirmed" }]);
   });
 
+  it("a malformed id is not found, not a server error", async () => {
+    expect((await income.patch(alice, "not-a-uuid", { certainty: "uncertain" })).status).toBe(404);
+    expect((await expenses.remove(alice, "not-a-uuid")).status).toBe(404);
+  });
+
   it("an income id used on the expenses endpoint is not found", async () => {
     const incomeId = idOf(await income.create(alice, retainer()));
     expect((await expenses.patch(alice, incomeId, { paused: true })).status).toBe(404);

@@ -5,6 +5,7 @@ import { accountsApi } from "@/server/accounts-api";
 import { rulesApi } from "@/server/rules-api";
 import { snapshotApi } from "@/server/snapshot-api";
 import { occurrencesApi } from "@/server/occurrences-api";
+import { commitmentsApi } from "@/server/commitments-api";
 import { adminPool, appDb, seedUser } from "@/db/test/helpers";
 
 // Every statement is a network round trip to Neon. A request that opens several transactions, or a
@@ -90,5 +91,15 @@ describe("round trips", () => {
     const rule = ((await rulesApi(app.db, "expense").create(alice, { name: "Bill", accountId: account, amount: "10", kind: "bill", schedule: { kind: "once", date: "2027-01-05" } })).body as { id: string }).id;
     const { begins } = await run(() => occurrencesApi(app.db).mark(alice, { ruleType: "expense", ruleId: rule, date: "2027-01-05" }, { status: "paid" }));
     expect(begins).toBe(1);
+  });
+
+  it("each commitment call uses exactly one transaction", async () => {
+    const account = ((await accountsApi(app.db).create(alice, { name: "RT com", type: "bank", currency: "NGN" })).body as { id: string }).id;
+    const api = commitmentsApi(app.db);
+    let id = "";
+    expect((await run(async () => { id = ((await api.create(alice, { name: "Rent", target: "10", reserve: [{ accountId: account, amount: "5" }] })).body as { id: string }).id; })).begins).toBe(1);
+    expect((await run(() => api.change(alice, id, { accountId: account, amount: "1", direction: "top-up" }))).begins).toBe(1);
+    expect((await run(() => api.list(alice))).begins).toBe(1);
+    expect((await run(() => api.release(alice, id))).begins).toBe(1);
   });
 });
