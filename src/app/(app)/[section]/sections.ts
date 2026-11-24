@@ -4,8 +4,6 @@ export const sections = {
   add: { title: "Add", description: "Quick entry for income, expenses, transfers and commitments arrives with the core screens." },
   more: { title: "More", description: "" },
   transactions: { title: "Transactions", description: "Your transaction history arrives with the core screens." },
-  income: { title: "Income", description: "Income sources and their certainty arrive with the core screens." },
-  expenses: { title: "Expenses", description: "Bills, subscriptions and planned purchases arrive with the core screens." },
   commitments: { title: "Commitments", description: "Reserved money for rent and other obligations arrives with the core screens." },
   forecast: { title: "Forecast", description: "The 90-day projection arrives with the forecast engine." },
   "what-if": { title: "What-if simulator", description: "Testing a purchase before you make it arrives with the simulator." },
