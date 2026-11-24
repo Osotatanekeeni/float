@@ -15,7 +15,7 @@ import {
 } from "@/db/repos/rules";
 import { listQuerySchema } from "@/lib/schemas/accounts";
 import { createExpenseSchema, createIncomeSchema, patchExpenseSchema, patchIncomeSchema } from "@/lib/schemas/rules";
-import { decodeCursor, encodeCursor, fail, invalid, parseBody, toPositiveMinor, type ApiResult } from "@/server/api-helpers";
+import { decodeCursor, encodeCursor, fail, invalid, isUuid, parseBody, toPositiveMinor, type ApiResult } from "@/server/api-helpers";
 
 type After = { createdAt: string; id: string } | undefined;
 interface Dto {
@@ -68,6 +68,7 @@ function ruleEndpoints<C extends { amount: string; accountId: string }, P extend
     },
 
     async patch(userId: string, id: string, input: unknown): Promise<ApiResult> {
+      if (!isUuid(id)) return notFound();
       const p = parseBody(config.patchSchema, input);
       if (!p.ok) return p.result;
       const { amount, ...values } = p.data;
@@ -93,6 +94,7 @@ function ruleEndpoints<C extends { amount: string; accountId: string }, P extend
     },
 
     async remove(userId: string, id: string): Promise<ApiResult> {
+      if (!isUuid(id)) return notFound();
       const removed = await withUser(db, userId, (tx) => deleteRule(tx, userId, config.ruleType, id));
       return removed ? { status: 204, body: null } : notFound();
     },
