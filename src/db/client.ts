@@ -14,7 +14,14 @@ export function normalizeConnectionString(connectionString: string): string {
 }
 
 export function createDb(connectionString: string, options: { max?: number } = {}) {
-  const pool = new Pool({ connectionString: normalizeConnectionString(connectionString), max: options.max ?? 5, keepAlive: true });
+  const pool = new Pool({
+    connectionString: normalizeConnectionString(connectionString),
+    max: options.max ?? 5,
+    keepAlive: true,
+    // Neon drops idle connections (and suspends idle computes); reusing one fails the next query with
+    // ECONNRESET, which hung sign-in checks in e2e. Closing ours after 5s means we reconnect instead.
+    idleTimeoutMillis: 5_000,
+  });
   // Neon closes idle connections. pg reports that as an 'error' event on the pool; with no listener it becomes an
   // uncaught exception that fails whichever request is running. The pool discards the dead client and reconnects.
   pool.on("error", (error: Error & { code?: string }) => {
