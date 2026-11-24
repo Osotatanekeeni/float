@@ -16,4 +16,12 @@ describe("createDb pool", () => {
     expect((pool.options as { keepAlive?: boolean }).keepAlive).toBe(true);
     await close();
   });
+
+  it("closes idle connections after a few seconds, before Neon can drop them under a request", async () => {
+    const { pool, close } = createDb("postgres://user:pass@localhost:1/db");
+    const idle = (pool.options as { idleTimeoutMillis?: number }).idleTimeoutMillis;
+    expect(idle).toBeGreaterThan(0);
+    expect(idle).toBeLessThanOrEqual(5_000);
+    await close();
+  });
 });
