@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { getAppDb } from "@/db/app";
 import { withUser } from "@/db/client";
 import { listAccountsPage } from "@/db/repos/accounts";
+import { reservedByAccount } from "@/db/repos/commitments";
 import { requireUserId, UnauthenticatedError } from "@/server/auth/guard";
 import { AccountsSkeleton } from "./skeleton";
 
@@ -23,8 +24,11 @@ async function Accounts() {
     if (error instanceof UnauthenticatedError) redirect("/sign-in");
     throw error;
   }
-  const page = await withUser(getAppDb(), userId, (tx) => listAccountsPage(tx, userId, { limit: 100 }));
-  return <AccountsList accounts={page.items.filter((a) => !a.archivedAt)} />;
+  const { page, reserved } = await withUser(getAppDb(), userId, async (tx) => ({
+    page: await listAccountsPage(tx, userId, { limit: 100 }),
+    reserved: await reservedByAccount(tx, userId),
+  }));
+  return <AccountsList accounts={page.items.filter((a) => !a.archivedAt).map((a) => ({ ...a, reservedMinor: reserved[a.id] ?? 0 }))} />;
 }
 
 export default function AccountsPage() {

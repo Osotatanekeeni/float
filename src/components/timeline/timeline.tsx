@@ -91,6 +91,14 @@ export function Timeline({ snapshot }: { snapshot: Snapshot }) {
           <dt className="text-xs text-ink-2">In 90 days, {formatDay(view.end.date, { year: true })}</dt>
           <dd className="money text-lg font-semibold text-ink">{money(view.end.balanceMinor)}</dd>
         </div>
+        <div className="col-span-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-[0.8125rem] text-ink-2">
+          <span>
+            Total <span className="money font-semibold text-ink">{money(view.totalMinor)}</span>
+          </span>
+          <span>
+            Reserved <span className="money font-semibold text-ink">{money(view.reservedMinor)}</span>
+          </span>
+        </div>
       </dl>
 
       <div role="group" aria-label="Show as" className="grid grid-cols-2 gap-1 rounded-card bg-surface-2 p-1">

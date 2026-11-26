@@ -95,3 +95,14 @@ export async function overReserved(tx: Tx, userId: string, accountIds: string[])
   `);
   return result.rows.map((r) => r.account_id);
 }
+
+/** What each account holds for open commitments (FLT-COM-04: reserved and available on every account). */
+export async function reservedByAccount(tx: Tx, userId: string): Promise<Record<string, number>> {
+  const rows = await tx
+    .select({ accountId: reservations.accountId, total: sql<string>`sum(${reservations.amountMinor})::text` })
+    .from(reservations)
+    .innerJoin(commitments, and(eq(commitments.id, reservations.commitmentId), eq(commitments.userId, reservations.userId)))
+    .where(and(eq(reservations.userId, userId), isNull(commitments.releasedAt)))
+    .groupBy(reservations.accountId);
+  return Object.fromEntries(rows.map((r) => [r.accountId, Number(r.total)]));
+}
