@@ -7,6 +7,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { SignInForm } from "./sign-in-form";
 import { DevSignIn } from "./dev-sign-in";
 import { SignInNotice } from "./sign-in-notice";
+import { SnapshotClear } from "@/components/offline/snapshot-sync";
 import { guestSignInAction } from "./actions";
 import { Button } from "@/components/ui/button";
 
@@ -48,6 +49,7 @@ export default function SignInPage() {
           </Button>
         </form>
       </Card>
+      <SnapshotClear />
       <Suspense>
         <RedirectIfSignedIn />
       </Suspense>
