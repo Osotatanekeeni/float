@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { BufferAlerts } from "@/components/home/buffer-alerts";
 import { NextItems } from "@/components/home/next-items";
 import { SafeToSpendPanel } from "@/components/home/safe-to-spend-panel";
 import { SetupChecklist, setupComplete } from "@/components/home/setup-checklist";
@@ -14,6 +15,7 @@ import { insights } from "@/lib/insights/insights";
 import { timelineView } from "@/lib/timeline/timeline-view";
 import { requireUserId, UnauthenticatedError } from "@/server/auth/guard";
 import { snapshotApi } from "@/server/snapshot-api";
+import { alertsApi } from "@/server/alerts-api";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -29,6 +31,7 @@ async function Home() {
   const snapshot = await snapshotApi(getAppDb()).load(userId);
   if (!snapshot) redirect("/sign-in");
   const summary = homeSummary(snapshot);
+  const alerts = summary.state === "ready" ? await alertsApi(getAppDb()).check(userId) : [];
 
   return (
     <>
@@ -37,6 +40,7 @@ async function Home() {
         <SetupChecklist snapshot={snapshot} />
       ) : (
         <>
+          <BufferAlerts alerts={alerts.map((a) => ({ id: a.id, data: a.data }))} />
           <SafeToSpendPanel summary={summary} />
           {setupComplete(snapshot) ? null : <SetupChecklist snapshot={snapshot} />}
           {summary.state === "ready" ? (
