@@ -31,6 +31,8 @@ export interface TimelineView {
   currency: string;
   bufferMinor: number;
   startingAvailableMinor: number;
+  totalMinor: number;
+  reservedMinor: number;
   days: TimelineDay[];
   end: { date: string; balanceMinor: number };
   /** P(d) for every day from today to day 90, for the chart (FLT-FCT-04). */
@@ -75,6 +77,8 @@ export function timelineView(snapshot: Snapshot, mode: ForecastMode): TimelineVi
     currency: input.baseCurrency,
     bufferMinor: buffer,
     startingAvailableMinor: f.available.amountMinor,
+    totalMinor: f.total.amountMinor,
+    reservedMinor: f.reserved.amountMinor,
     days,
     end: { date: last.date, balanceMinor: last.balance.amountMinor },
     daily: f.days.map((d) => ({ date: d.date, balanceMinor: d.balance.amountMinor })),

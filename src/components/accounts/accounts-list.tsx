@@ -13,6 +13,8 @@ export interface AccountRow {
   currency: string;
   balanceMinor: number;
   includeInForecast: boolean;
+  /** Held for commitments; the rest is available (FLT-COM-04). */
+  reservedMinor?: number;
 }
 
 export const typeLabels: Record<AccountRow["type"], string> = {
@@ -59,6 +61,14 @@ export function AccountsList({ accounts }: { accounts: AccountRow[] }) {
               </div>
               <p className="money text-xl font-semibold text-ink">{formatMoney(account.balanceMinor, account.currency)}</p>
             </div>
+            {account.reservedMinor ? (
+              <p className="mt-2 text-[0.8125rem] text-ink-2">
+                Reserved <span className="money font-semibold text-ink">{formatMoney(account.reservedMinor, account.currency)}</span> · Available{" "}
+                <span className={account.balanceMinor - account.reservedMinor < 0 ? "money font-semibold text-status-shortfall-ink" : "money font-semibold text-ink"}>
+                  {formatMoney(account.balanceMinor - account.reservedMinor, account.currency)}
+                </span>
+              </p>
+            ) : null}
             {account.includeInForecast ? null : (
               <StatusPill state="planned" className="mt-3">
                 Not in forecasts
