@@ -13,6 +13,7 @@ export interface OccurrenceRef {
   ruleId: string;
   scheduledDate: string;
   name: string;
+  certainty?: "confirmed" | "estimated" | "uncertain";
 }
 
 /**
@@ -25,6 +26,8 @@ export function OccurrenceActions({ item }: { item: OccurrenceRef }) {
   const [open, setOpen] = useState(false);
   const [askingDate, setAskingDate] = useState(false);
   const [newDate, setNewDate] = useState("");
+  const [askingCertainty, setAskingCertainty] = useState(false);
+  const [certainty, setCertainty] = useState(item.certainty ?? "confirmed");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -35,6 +38,7 @@ export function OccurrenceActions({ item }: { item: OccurrenceRef }) {
       if (!result.ok) return setError(result.message);
       setOpen(false);
       setAskingDate(false);
+      setAskingCertainty(false);
       router.refresh();
     });
 
@@ -73,7 +77,37 @@ export function OccurrenceActions({ item }: { item: OccurrenceRef }) {
             <Button variant="outline" disabled={pending} onClick={() => setAskingDate(true)}>
               Late
             </Button>
+            {item.ruleType === "income" ? (
+              <Button variant="ghost" disabled={pending} onClick={() => setAskingCertainty(true)}>
+                How sure?
+              </Button>
+            ) : null}
           </div>
+          {askingCertainty ? (
+            <form
+              className="flex flex-col gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                mark({ status: "expected", certainty });
+              }}
+            >
+              <Label htmlFor={`${id}-certainty`}>How sure are you about this one payment?</Label>
+              <select
+                id={`${id}-certainty`}
+                value={certainty}
+                onChange={(e) => setCertainty(e.target.value as typeof certainty)}
+                className="min-h-11 w-full rounded-input border border-line-strong bg-surface px-3 text-base text-ink md:text-sm"
+              >
+                <option value="confirmed">Confirmed (counted in Safe-to-Spend)</option>
+                <option value="estimated">Estimated</option>
+                <option value="uncertain">Uncertain</option>
+              </select>
+              <p className="text-[0.8125rem] text-ink-2">Only this payment changes; the income source keeps its usual certainty.</p>
+              <Button type="submit" variant="secondary" loading={pending} className="self-start">
+                Save
+              </Button>
+            </form>
+          ) : null}
           {askingDate ? (
             <form
               className="flex flex-col gap-2"
