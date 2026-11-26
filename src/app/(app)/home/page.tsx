@@ -4,13 +4,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { signOutAction, signOutEverywhereAction } from "@/app/sign-in/actions";
+import { NextItems } from "@/components/home/next-items";
 import { SafeToSpendPanel } from "@/components/home/safe-to-spend-panel";
+import { InsightList } from "@/components/insights/insight-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAppDb } from "@/db/app";
 import { formatLongDay } from "@/lib/format-date";
 import { homeSummary } from "@/lib/home/home-summary";
+import { insights } from "@/lib/insights/insights";
+import { timelineView } from "@/lib/timeline/timeline-view";
 import { requireUserId, UnauthenticatedError } from "@/server/auth/guard";
 import { snapshotApi } from "@/server/snapshot-api";
 
@@ -59,7 +62,12 @@ async function Home() {
                 </CardDescription>
               </CardHeader>
             </Card>
-          ) : null}
+          ) : (
+            <>
+              <InsightList items={insights(snapshot).slice(0, 3)} />
+              <NextItems view={timelineView(snapshot, "cautious")} />
+            </>
+          )}
         </>
       )}
     </>
@@ -82,18 +90,6 @@ export default function HomePage() {
       <Suspense fallback={<HomeSkeleton />}>
         <Home />
       </Suspense>
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
-        <form action={signOutAction}>
-          <Button type="submit" variant="outline">
-            Sign out
-          </Button>
-        </form>
-        <form action={signOutEverywhereAction}>
-          <Button type="submit" variant="ghost">
-            Sign out on all devices
-          </Button>
-        </form>
-      </div>
     </div>
   );
 }
