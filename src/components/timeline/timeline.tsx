@@ -23,7 +23,7 @@ function weekday(date: string) {
   return new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
-function Row({ item, mode, currency }: { item: TimelineItem; mode: ForecastMode; currency: string }) {
+function Row({ item, mode, currency, readOnly }: { item: TimelineItem; mode: ForecastMode; currency: string; readOnly?: boolean }) {
   return (
     <li
       className={cn(
@@ -42,7 +42,7 @@ function Row({ item, mode, currency }: { item: TimelineItem; mode: ForecastMode;
           {item.counted ? null : <StatusPill state="info">Not counted in {modeLabel(mode)}</StatusPill>}
           {item.fromReservationMinor > 0 ? <StatusPill state="available">Paid from reserved money</StatusPill> : null}
         </span>
-        <OccurrenceActions item={item} />
+        {readOnly ? null : <OccurrenceActions item={item} />}
       </div>
       <span className={cn("money shrink-0 font-semibold", item.amountMinor > 0 && item.counted ? "text-status-income-ink" : "text-ink")}>
         {formatSignedMoney(item.amountMinor, currency)}
@@ -55,7 +55,7 @@ function Row({ item, mode, currency }: { item: TimelineItem; mode: ForecastMode;
  * The 90-day timeline (FLT-FCT-01, 02, 03). The engine runs here in the browser, so switching mode
  * recalculates at once with no request (FLT-FCT-10).
  */
-export function Timeline({ snapshot }: { snapshot: Snapshot }) {
+export function Timeline({ snapshot, readOnly }: { snapshot: Snapshot; readOnly?: boolean }) {
   const [mode, setMode] = useState<ForecastMode>(snapshot.settings.defaultMode);
   const [show, setShow] = useState<"list" | "chart">("list");
   const view = useMemo(() => timelineView(snapshot, mode), [snapshot, mode]);
@@ -130,7 +130,7 @@ export function Timeline({ snapshot }: { snapshot: Snapshot }) {
               </h2>
               <ul className="flex flex-col gap-2">
                 {day.items.map((item) => (
-                  <Row key={item.key} item={item} mode={view.mode} currency={view.currency} />
+                  <Row key={item.key} item={item} mode={view.mode} currency={view.currency} readOnly={readOnly} />
                 ))}
               </ul>
               <p className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-ink-2">
