@@ -34,6 +34,21 @@ export function draftFor(today: string): ScheduleDraft {
   return { kind: "once", date: today, start: today, end: "", day: String(Number(today.slice(8, 10))), dates: [""] };
 }
 
+/** The builder's state for an existing schedule, when editing a rule. */
+export function draftFromSchedule(s: ScheduleJson, today: string): ScheduleDraft {
+  const base = draftFor(today);
+  switch (s.kind) {
+    case "once":
+      return { ...base, kind: "once", date: s.date };
+    case "custom":
+      return { ...base, kind: "custom", dates: [...s.dates] };
+    case "monthly":
+      return { ...base, kind: "monthly", start: s.start, end: s.end ?? "", day: String(s.day) };
+    default:
+      return { ...base, kind: s.kind, start: s.start, end: s.end ?? "" };
+  }
+}
+
 export function toScheduleJson(d: ScheduleDraft): ScheduleJson {
   const end = d.end ? { end: d.end } : {};
   switch (d.kind) {
