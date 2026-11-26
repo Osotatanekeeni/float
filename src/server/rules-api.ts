@@ -13,6 +13,7 @@ import {
   updateIncome,
   type RuleType,
 } from "@/db/repos/rules";
+import { findResult, rememberResult } from "@/db/repos/idempotency";
 import { listQuerySchema } from "@/lib/schemas/accounts";
 import { createExpenseSchema, createIncomeSchema, patchExpenseSchema, patchIncomeSchema } from "@/lib/schemas/rules";
 import { decodeCursor, encodeCursor, fail, invalid, isUuid, parseBody, toPositiveMinor, type ApiResult } from "@/server/api-helpers";
@@ -54,16 +55,24 @@ function ruleEndpoints<C extends { amount: string; accountId: string }, P extend
       return { status: 200, body: { items: page.items.map((item) => ({ ...item, cursorKey: undefined })), nextCursor } };
     },
 
-    async create(userId: string, input: unknown): Promise<ApiResult> {
+    /** With an idempotency key (a replayed offline write), a repeat returns the first result instead of writing again. */
+    async create(userId: string, input: unknown, idempotencyKey?: string): Promise<ApiResult> {
+      if (idempotencyKey !== undefined && !isUuid(idempotencyKey)) return invalid({ form: "Invalid idempotency key" });
       const p = parseBody(config.createSchema, input);
       if (!p.ok) return p.result;
       const { amount, ...values } = p.data;
       return withUser(db, userId, async (tx): Promise<ApiResult> => {
+        if (idempotencyKey) {
+          const earlier = await findResult(tx, userId, idempotencyKey);
+          if (earlier) return earlier;
+        }
         const currency = await accountCurrency(tx, userId, values.accountId);
         if (!currency) return notYourAccount();
         const parsed = toPositiveMinor(amount, currency, "amount");
         if (!parsed.ok) return parsed.result;
-        return { status: 201, body: await config.create(tx, userId, { ...values, amountMinor: parsed.minor }, currency) };
+        const result = { status: 201, body: await config.create(tx, userId, { ...values, amountMinor: parsed.minor }, currency) };
+        if (idempotencyKey) await rememberResult(tx, userId, idempotencyKey, result);
+        return result;
       });
     },
 
