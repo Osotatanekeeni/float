@@ -7,7 +7,6 @@ export const sections = {
   forecast: { title: "Forecast", description: "The 90-day projection arrives with the forecast engine." },
   "what-if": { title: "What-if simulator", description: "Testing a purchase before you make it arrives with the simulator." },
   categories: { title: "Categories", description: "Spending categories arrive with the core screens." },
-  settings: { title: "Settings", description: "Currency, buffer, rates and notifications arrive with the core screens." },
 } as const;
 
 export type SectionSlug = keyof typeof sections;
