@@ -7,6 +7,7 @@ import { formatDay } from "@/lib/format-date";
 import { formatMoney, formatSignedMoney } from "@/lib/format-money";
 import type { Snapshot } from "@/lib/snapshot/types";
 import { timelineView, type TimelineItem } from "@/lib/timeline/timeline-view";
+import { ForecastChart } from "./forecast-chart";
 import { OccurrenceActions } from "./occurrence-actions";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,7 @@ function Row({ item, mode, currency }: { item: TimelineItem; mode: ForecastMode;
  */
 export function Timeline({ snapshot }: { snapshot: Snapshot }) {
   const [mode, setMode] = useState<ForecastMode>(snapshot.settings.defaultMode);
+  const [show, setShow] = useState<"list" | "chart">("list");
   const view = useMemo(() => timelineView(snapshot, mode), [snapshot, mode]);
   const money = (minor: number) => formatMoney(minor, view.currency);
 
@@ -91,7 +93,23 @@ export function Timeline({ snapshot }: { snapshot: Snapshot }) {
         </div>
       </dl>
 
-      {view.days.length === 0 ? (
+      <div role="group" aria-label="Show as" className="grid grid-cols-2 gap-1 rounded-card bg-surface-2 p-1">
+        {(["list", "chart"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={show === v}
+            onClick={() => setShow(v)}
+            className={cn("min-h-11 rounded-input text-sm font-semibold", show === v ? "bg-surface text-ink shadow-card" : "text-ink-2")}
+          >
+            {v === "list" ? "List" : "Chart"}
+          </button>
+        ))}
+      </div>
+
+      {show === "chart" ? (
+        <ForecastChart key={mode} view={view} />
+      ) : view.days.length === 0 ? (
         <p className="rounded-card border border-line bg-surface p-4 text-ink-2">
           Nothing scheduled in the next 90 days. Add income and bills to see how your money moves.
         </p>
