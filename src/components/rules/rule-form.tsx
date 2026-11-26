@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { certainties, createExpenseSchema, createIncomeSchema, expenseKinds, scheduleSchema } from "@/lib/schemas/rules";
 import { kindLabels } from "@/lib/rules/labels";
-import { draftFor, ScheduleFields, selectClass, toScheduleJson, type ScheduleDraft } from "./schedule-fields";
+import { draftFor, draftFromSchedule, ScheduleFields, selectClass, toScheduleJson, type ScheduleDraft } from "./schedule-fields";
+import type { ScheduleJson } from "@/lib/snapshot/types";
 
 export interface AccountOption {
   id: string;
@@ -45,11 +46,35 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 /** Add an income source or an expense (FLT-INC-01, 02, FLT-EXP-01). One form, two rule types. */
-export function RuleForm({ ruleType, accounts, today, onSaved }: { ruleType: "income" | "expense"; accounts: AccountOption[]; today: string; onSaved: () => void }) {
+/** An existing rule to edit; the form then saves with PATCH instead of creating. */
+export interface RuleInitial {
+  id: string;
+  name: string;
+  accountId: string;
+  amount: string;
+  schedule: ScheduleJson;
+  certainty?: (typeof certainties)[number];
+  kind?: (typeof expenseKinds)[number];
+  category?: string | null;
+}
+
+export function RuleForm({
+  ruleType,
+  accounts,
+  today,
+  onSaved,
+  initial,
+}: {
+  ruleType: "income" | "expense";
+  accounts: AccountOption[];
+  today: string;
+  onSaved: () => void;
+  initial?: RuleInitial;
+}) {
   const isIncome = ruleType === "income";
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<ScheduleDraft>(() => draftFor(today));
+  const [draft, setDraft] = useState<ScheduleDraft>(() => (initial ? draftFromSchedule(initial.schedule, today) : draftFor(today)));
   const [scheduleError, setScheduleError] = useState<string | undefined>();
   const {
     register,
@@ -59,7 +84,14 @@ export function RuleForm({ ruleType, accounts, today, onSaved }: { ruleType: "in
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { name: "", accountId: accounts[0]?.id ?? "", amount: "", certainty: "confirmed", kind: "bill", category: "" },
+    defaultValues: {
+      name: initial?.name ?? "",
+      accountId: initial?.accountId ?? accounts[0]?.id ?? "",
+      amount: initial?.amount ?? "",
+      certainty: initial?.certainty ?? "confirmed",
+      kind: initial?.kind ?? "bill",
+      category: initial?.category ?? "",
+    },
   });
   const accountId = useWatch({ control, name: "accountId" });
   const currency = accounts.find((a) => a.id === accountId)?.currency ?? "";
@@ -76,7 +108,12 @@ export function RuleForm({ ruleType, accounts, today, onSaved }: { ruleType: "in
     setFormError(null);
     startTransition(async () => {
       try {
-        const res = await fetch(isIncome ? "/api/income" : "/api/expenses", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        const collection = isIncome ? "/api/income" : "/api/expenses";
+        const res = await fetch(initial ? `${collection}/${initial.id}` : collection, {
+          method: initial ? "PATCH" : "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
         if (res.ok) return onSaved();
         const data = (await res.json().catch(() => null)) as { fields?: Record<string, string> } | null;
         const fields = Object.entries(data?.fields ?? {});
@@ -160,7 +197,7 @@ export function RuleForm({ ruleType, accounts, today, onSaved }: { ruleType: "in
         </p>
       ) : null}
       <Button type="submit" size="lg" loading={pending}>
-        {isIncome ? "Add income" : "Add expense"}
+        {initial ? "Save changes" : isIncome ? "Add income" : "Add expense"}
       </Button>
     </form>
   );

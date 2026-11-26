@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/format-money";
 import { describeSchedule, nextDate } from "@/lib/rules/describe-schedule";
 import type { Snapshot } from "@/lib/snapshot/types";
 import { certaintyLabels as certaintyLabel, kindLabels } from "@/lib/rules/labels";
+import { RuleActions } from "./rule-actions";
 
 /** Income sources or expenses, each with its next due date and certainty (PRD Plan screen). */
 export function RuleList({ ruleType, snapshot }: { ruleType: "income" | "expense"; snapshot: Snapshot }) {
@@ -77,8 +78,9 @@ export function RuleList({ ruleType, snapshot }: { ruleType: "income" | "expense
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {"certainty" in rule ? <StatusPill state={rule.certainty === "confirmed" ? "income" : "planned"}>{certaintyLabel[rule.certainty]}</StatusPill> : null}
-                {"paused" in rule && rule.paused ? <StatusPill state="info">Paused</StatusPill> : null}
+                {"paused" in rule && rule.paused ? <StatusPill state="info">Paused: not in your forecast</StatusPill> : null}
               </div>
+              <RuleActions ruleType={ruleType} id={rule.id} name={rule.name} paused={"paused" in rule ? rule.paused : undefined} />
             </Card>
           </li>
         );
