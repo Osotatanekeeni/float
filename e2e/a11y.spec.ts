@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 // WCAG 2.2 AA with real rendered colours (jsdom cannot measure contrast), in both themes.
-const pages = ["/sign-in", "/sign-in/check-email", "/design-system", "/~offline", "/home", "/safe-to-spend", "/timeline", "/income", "/expenses/new", "/more"];
+const pages = ["/sign-in", "/sign-in/check-email", "/design-system", "/~offline", "/home", "/safe-to-spend", "/timeline", "/income", "/expenses/new", "/commitments", "/commitments/new", "/more"];
 
 for (const theme of ["light", "dark"] as const) {
   for (const path of pages) {
