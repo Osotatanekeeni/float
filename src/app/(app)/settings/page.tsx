@@ -7,6 +7,7 @@ import { signOutAction, signOutEverywhereAction } from "@/app/sign-in/actions";
 import { RatesSection } from "@/components/settings/rates-section";
 import { SettingsForm } from "@/components/settings/settings-form";
 import { YourData } from "@/components/settings/your-data";
+import { InstallSettings } from "@/components/pwa/install";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { STALE_RATE_DAYS } from "@/lib/snapshot/to-forecast-input";
@@ -64,6 +65,12 @@ export default function SettingsPage() {
       <Suspense fallback={<div role="status" aria-label="Loading settings" className="h-96 animate-pulse rounded-card bg-surface-2" />}>
         <Settings />
       </Suspense>
+      <Card>
+        <CardHeader>
+          <CardTitle>Install the app</CardTitle>
+        </CardHeader>
+        <InstallSettings />
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Your data</CardTitle>

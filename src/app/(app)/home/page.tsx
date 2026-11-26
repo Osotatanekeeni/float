@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { NextItems } from "@/components/home/next-items";
 import { SafeToSpendPanel } from "@/components/home/safe-to-spend-panel";
 import { InsightList } from "@/components/insights/insight-list";
+import { InstallCard } from "@/components/pwa/install";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAppDb } from "@/db/app";
@@ -66,6 +67,7 @@ async function Home() {
             <>
               <InsightList items={insights(snapshot).slice(0, 3)} />
               <NextItems view={timelineView(snapshot, "cautious")} />
+              <InstallCard />
             </>
           )}
         </>
