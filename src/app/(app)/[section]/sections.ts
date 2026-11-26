@@ -1,7 +1,6 @@
 // Placeholder screens the navigation points at. Each is replaced by its real screen in a later milestone.
 export const sections = {
   accounts: { title: "Accounts", description: "Your accounts, balances and transactions arrive with the core screens." },
-  add: { title: "Add", description: "Quick entry for income, expenses, transfers and commitments arrives with the core screens." },
   more: { title: "More", description: "" },
   transactions: { title: "Transactions", description: "Your transaction history arrives with the core screens." },
   forecast: { title: "Forecast", description: "The 90-day projection arrives with the forecast engine." },
