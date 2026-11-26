@@ -3,16 +3,52 @@
 import { ArrowLeftRight, ListPlus, PiggyBank } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { selectClass } from "@/components/rules/schedule-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { sendJson } from "@/lib/send-json";
+import { discardQueued, enqueue, listQueue, QUEUE_EVENT, type QueuedWrite } from "@/lib/offline/snapshot-store";
 import { cn } from "@/lib/utils";
 
 /** Quick add (PRD 3): amount, what, when, with everything else under "More options". */
-export function QuickAdd({ accounts, today }: { accounts: { id: string; name: string; currency: string }[]; today: string }) {
+/** Things added offline that the server hasn't confirmed yet (FLT-PWA-04): never shown as saved. */
+function Waiting() {
+  const [items, setItems] = useState<QueuedWrite[]>([]);
+  const load = useCallback(() => void listQueue().then(setItems).catch(() => setItems([])), []);
+  useEffect(() => {
+    load();
+    window.addEventListener(QUEUE_EVENT, load);
+    return () => window.removeEventListener(QUEUE_EVENT, load);
+  }, [load]);
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="waiting-title" className="flex flex-col gap-2 rounded-card border border-dashed border-line-strong p-4">
+      <h2 id="waiting-title" className="text-sm font-semibold text-ink">
+        Waiting to sync ({items.length})
+      </h2>
+      <ul className="flex flex-col gap-2 text-sm">
+        {items.map((w) => (
+          <li key={w.id} className="flex items-start justify-between gap-2">
+            <span className="flex flex-col">
+              <span className="text-ink">{w.label}</span>
+              <span className={w.error ? "text-[0.8125rem] text-status-caution-ink" : "text-[0.8125rem] text-ink-2"}>
+                {w.error ? `Not added: ${w.error}` : "Not saved yet. It will be added when you're back online."}
+              </span>
+            </span>
+            {w.error ? (
+              <Button variant="ghost" onClick={() => void discardQueued(w.id)}>
+                Discard
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function QuickAdd({ accounts, today, offline }: { accounts: { id: string; name: string; currency: string }[]; today: string; offline?: boolean }) {
   const router = useRouter();
   const [direction, setDirection] = useState<"out" | "in">("out");
   const [amount, setAmount] = useState("");
@@ -29,11 +65,28 @@ export function QuickAdd({ accounts, today }: { accounts: { id: string; name: st
       setMessage(null);
       if (!amount.trim() || !what.trim()) return setMessage({ ok: false, text: "Enter an amount and what it is for." });
       const common = { name: what.trim(), accountId, amount, schedule: { kind: "once", date: when } };
-      const result =
-        direction === "out"
-          ? await sendJson("/api/expenses", "POST", { ...common, kind: "one_time" })
-          : await sendJson("/api/income", "POST", { ...common, certainty: "confirmed" });
-      if (!result.ok) return setMessage({ ok: false, text: result.message });
+      const url = direction === "out" ? "/api/expenses" : "/api/income";
+      const body = direction === "out" ? { ...common, kind: "one_time" } : { ...common, certainty: "confirmed" };
+      // One key per entry from the first attempt: if the reply is lost and it is queued, the replay is a no-op.
+      const id = crypto.randomUUID();
+      const label = `${direction === "out" ? "Money out" : "Money in"}: ${amount.trim()} ${currency}, ${what.trim()}`;
+      const queue = async () => {
+        await enqueue({ id, url, body, label, queuedAt: new Date().toISOString() });
+        setMessage({ ok: true, text: "You're offline, so this is kept on this device and will be added when you reconnect. It isn't saved yet." });
+        setAmount("");
+        setWhat("");
+      };
+      if (offline || !navigator.onLine) return queue();
+      let res: Response;
+      try {
+        res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": id }, body: JSON.stringify(body) });
+      } catch {
+        return queue();
+      }
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { message?: string; fields?: Record<string, string> } | null;
+        return setMessage({ ok: false, text: Object.values(data?.fields ?? {})[0] ?? data?.message ?? "We could not add it." });
+      }
       setMessage({ ok: true, text: `Added ${what.trim()}. Your forecast is updated.` });
       setAmount("");
       setWhat("");
@@ -108,6 +161,9 @@ export function QuickAdd({ accounts, today }: { accounts: { id: string; name: st
         </Button>
       </form>
 
+      <Waiting />
+
+      {offline ? null : (
       <nav aria-label="Other things to add" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {[
           { href: "/accounts/transfer", label: "Move money", icon: ArrowLeftRight },
@@ -120,6 +176,7 @@ export function QuickAdd({ accounts, today }: { accounts: { id: string; name: st
           </Link>
         ))}
       </nav>
+      )}
     </div>
   );
 }

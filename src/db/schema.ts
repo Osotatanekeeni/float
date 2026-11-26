@@ -347,6 +347,19 @@ export const authAccounts = pgTable(
   ],
 ).enableRLS();
 
+// Writes replayed from the offline queue carry an idempotency key (PRD 6, sync): a repeat returns the
+// first result instead of writing again, so a retried quick-add never appears twice.
+export const idempotencyKeys = pgTable(
+  "idempotency_keys",
+  {
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    response: jsonb("response").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [ownRows("idempotency_keys_own_rows", "user_id"), primaryKey({ columns: [t.userId, t.key] })],
+).enableRLS();
+
 // Credential-like tables with no user_id: no policy and no grant for the request role (see the
 // revoke migration), so only the owner connection can touch them.
 export const verificationTokens = pgTable(
