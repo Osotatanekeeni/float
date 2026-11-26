@@ -15,7 +15,7 @@ import { formatDay } from "@/lib/format-date";
 import { formatMoney, formatSignedMoney } from "@/lib/format-money";
 import { sendJson } from "@/lib/send-json";
 import type { Snapshot } from "@/lib/snapshot/types";
-import { comparisonView, type ComparisonView } from "@/lib/what-if/comparison";
+import { bringForward, comparisonView, type ComparisonView } from "@/lib/what-if/comparison";
 import { describeChange } from "@/lib/what-if/describe-change";
 import { useWhatIf } from "@/lib/what-if/store";
 import { ChangeForm } from "./change-form";
@@ -86,6 +86,7 @@ export function WhatIf({ snapshot, saved }: { snapshot: Snapshot; saved: SavedSc
   const router = useRouter();
   const { savedId, name, changes, setName, add, remove, load, saved: markSaved, reset } = useWhatIf();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
   const view = useMemo(() => comparisonView(snapshot, changes, snapshot.settings.defaultMode), [snapshot, changes]);
   const money = (m: number) => formatMoney(m, view.currency);
@@ -113,6 +114,31 @@ export function WhatIf({ snapshot, saved }: { snapshot: Snapshot; saved: SavedSc
         }
       }
       router.refresh();
+    });
+
+  // SIM-04: exactly the listed, non-stale changes become real edits, after the user confirms the list.
+  const applicable = changes.map((c, i) => ({ c, i })).filter(({ i }) => !view.stale.includes(i));
+  const apply = () =>
+    startTransition(async () => {
+      setMessage(null);
+      try {
+        const res = await fetch("/api/scenarios/apply", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ changes: bringForward(applicable.map(({ c }) => c), String(snapshot.today)) }),
+        });
+        const data = (await res.json().catch(() => null)) as { applied?: number; skipped?: number[]; message?: string } | null;
+        if (!res.ok) return setMessage({ ok: false, text: data?.message ?? "We could not apply it. Nothing was changed." });
+        reset();
+        setConfirming(false);
+        setMessage({
+          ok: true,
+          text: `Applied ${data?.applied ?? 0} ${data?.applied === 1 ? "change" : "changes"} to your plan.${data?.skipped?.length ? ` ${data.skipped.length} no longer matched your data and were left out.` : ""}`,
+        });
+        router.refresh();
+      } catch {
+        setMessage({ ok: false, text: "We could not reach the server. Nothing was changed." });
+      }
     });
 
   const removeSaved = (id: string) =>
@@ -232,10 +258,44 @@ export function WhatIf({ snapshot, saved }: { snapshot: Snapshot; saved: SavedSc
               <Button onClick={save} loading={pending}>
                 {savedId ? "Save changes" : "Save scenario"}
               </Button>
-              <Button variant="ghost" onClick={() => { reset(); setMessage(null); }}>
+              <Button variant="ghost" onClick={() => { reset(); setMessage(null); setConfirming(false); }}>
                 Start again
               </Button>
             </div>
+          </section>
+
+          <section aria-labelledby="apply-title" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+            <h2 id="apply-title" className="text-sm font-semibold text-ink">
+              Make it real
+            </h2>
+            {confirming ? (
+              <>
+                <p className="text-sm text-ink">These edits will be made to your plan, and nothing else:</p>
+                <ul aria-label="Edits to apply" className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink">
+                  {applicable.map(({ c, i }) => (
+                    <li key={i}>{describeChange(c, snapshot)}</li>
+                  ))}
+                </ul>
+                {applicable.length < changes.length ? (
+                  <p className="text-[0.8125rem] text-status-caution-ink">{changes.length - applicable.length} out-of-date changes will be left out.</p>
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={apply} loading={pending} disabled={applicable.length === 0}>
+                    Apply {applicable.length} {applicable.length === 1 ? "change" : "changes"}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirming(false)}>
+                    Not now
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-ink-2">Happy with it? Apply it to your real plan. You&apos;ll see the exact list of edits first.</p>
+                <Button variant="outline" className="self-start" onClick={() => setConfirming(true)}>
+                  Apply to my plan
+                </Button>
+              </>
+            )}
           </section>
         </>
       ) : null}
