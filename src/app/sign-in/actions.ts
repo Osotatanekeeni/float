@@ -8,6 +8,7 @@ import { signInSchema } from "@/lib/schemas/auth";
 import { sessionCookieName } from "@/server/auth/config";
 import { TOLU_EMAIL } from "@/db/seed/tolu";
 import { assertDevLoginEnabled, createDevSession } from "@/server/auth/dev-login";
+import { createGuestSession } from "@/server/auth/guest";
 import { requireUserId } from "@/server/auth/guard";
 import { isOverSignInLimit } from "@/server/auth/rate-limit";
 import { signOutEverywhere } from "@/server/auth/sessions";
@@ -62,4 +63,15 @@ export async function devSignInAction() {
 /** Signs in as Tolu, the demo profile created by `pnpm db:seed`. Development only. */
 export async function devDemoSignInAction() {
   await signInDevProfile({ email: TOLU_EMAIL, name: "Tolu" });
+}
+
+/**
+ * "Try the demo" (D3): a private copy of Tolu for this visitor, no sign-up. Works in production; the
+ * copy and its session expire after a day.
+ */
+export async function guestSignInAction() {
+  const { token, expires } = await createGuestSession(getAdminDb(), new Date());
+  const secure = process.env.NODE_ENV === "production";
+  (await cookies()).set(sessionCookieName(secure), token, { httpOnly: true, sameSite: "lax", path: "/", secure, expires });
+  redirect("/home");
 }

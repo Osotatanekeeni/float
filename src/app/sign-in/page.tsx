@@ -7,6 +7,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { SignInForm } from "./sign-in-form";
 import { DevSignIn } from "./dev-sign-in";
 import { SignInNotice } from "./sign-in-notice";
+import { guestSignInAction } from "./actions";
+import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -32,6 +34,19 @@ export default function SignInPage() {
         </Suspense>
         <SignInForm />
         <DevSignIn />
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Just looking?</CardTitle>
+          <CardDescription>
+            Try Float with Tolu, a freelancer with income from clients, bills and rent to plan for. Your own copy, no sign-up; it is deleted after a day.
+          </CardDescription>
+        </CardHeader>
+        <form action={guestSignInAction}>
+          <Button type="submit" variant="outline" className="w-full">
+            Try the demo
+          </Button>
+        </form>
       </Card>
       <Suspense>
         <RedirectIfSignedIn />
