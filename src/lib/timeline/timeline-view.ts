@@ -33,6 +33,11 @@ export interface TimelineView {
   startingAvailableMinor: number;
   days: TimelineDay[];
   end: { date: string; balanceMinor: number };
+  /** P(d) for every day from today to day 90, for the chart (FLT-FCT-04). */
+  daily: { date: string; balanceMinor: number }[];
+  /** P(7), P(14), P(30), P(60), P(90) from the engine (FLT-FCT-05). */
+  milestones: { days: 7 | 14 | 30 | 60 | 90; date: string; balanceMinor: number }[];
+  lowest: { date: string; balanceMinor: number };
 }
 
 /** The timeline (FLT-FCT-01) as computed by the engine for one mode, grouped by day. */
@@ -72,5 +77,8 @@ export function timelineView(snapshot: Snapshot, mode: ForecastMode): TimelineVi
     startingAvailableMinor: f.available.amountMinor,
     days,
     end: { date: last.date, balanceMinor: last.balance.amountMinor },
+    daily: f.days.map((d) => ({ date: d.date, balanceMinor: d.balance.amountMinor })),
+    milestones: ([7, 14, 30, 60, 90] as const).map((n) => ({ days: n, date: f.days[n].date, balanceMinor: f.milestones[n].amountMinor })),
+    lowest: { date: f.lowest.date, balanceMinor: f.lowest.balance.amountMinor },
   };
 }
