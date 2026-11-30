@@ -48,3 +48,7 @@ next-env.d.ts
 
 # agent instructions (kept local)
 CLAUDE.md
+
+# vercel env pull writes .env.* files; keep them all out of git, but not the template
+.env*
+!.env.example
