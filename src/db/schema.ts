@@ -360,6 +360,21 @@ export const idempotencyKeys = pgTable(
   (t) => [ownRows("idempotency_keys_own_rows", "user_id"), primaryKey({ columns: [t.userId, t.key] })],
 ).enableRLS();
 
+// One row per device that turned on notifications (FLT-FCT-06, Web Push). The keys are the browser's
+// public encryption keys for that subscription, not secrets of ours.
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [ownRows("push_subscriptions_own_rows", "user_id"), index("push_subscriptions_user_idx").on(t.userId)],
+).enableRLS();
+
 // Credential-like tables with no user_id: no policy and no grant for the request role (see the
 // revoke migration), so only the owner connection can touch them.
 export const verificationTokens = pgTable(

@@ -11,7 +11,7 @@ describe("createSendVerificationRequest", () => {
   it("checks the rate limit with the email, then sends the link", async () => {
     const consume = vi.fn().mockResolvedValue({ allowed: true });
     const sendMagicLink = vi.fn().mockResolvedValue(undefined);
-    await createSendVerificationRequest({ consume, mailer: { sendMagicLink } })(params as never);
+    await createSendVerificationRequest({ consume, mailer: { sendMagicLink, send: vi.fn() } })(params as never);
     expect(consume).toHaveBeenCalledWith("tolu@example.com");
     expect(sendMagicLink).toHaveBeenCalledWith({ to: "tolu@example.com", url: params.url, expires: params.expires });
   });
@@ -19,7 +19,7 @@ describe("createSendVerificationRequest", () => {
   it("sends nothing and raises RateLimitedError when over the limit", async () => {
     const consume = vi.fn().mockResolvedValue({ allowed: false, retryAfterSeconds: 120 });
     const sendMagicLink = vi.fn();
-    const send = createSendVerificationRequest({ consume, mailer: { sendMagicLink } });
+    const send = createSendVerificationRequest({ consume, mailer: { sendMagicLink, send: vi.fn() } });
     await expect(send(params as never)).rejects.toMatchObject({ name: "RateLimitedError", retryAfterSeconds: 120 });
     await expect(send(params as never)).rejects.toBeInstanceOf(RateLimitedError);
     expect(sendMagicLink).not.toHaveBeenCalled();
@@ -27,7 +27,7 @@ describe("createSendVerificationRequest", () => {
 });
 
 describe("buildAuthConfig", () => {
-  const config = buildAuthConfig({ adapter: {} as never, consume: vi.fn(), mailer: { sendMagicLink: vi.fn() }, secure: true });
+  const config = buildAuthConfig({ adapter: {} as never, consume: vi.fn(), mailer: { sendMagicLink: vi.fn(), send: vi.fn() }, secure: true });
 
   it("uses database sessions so every session can be revoked (sign out everywhere)", () => {
     expect(config.session?.strategy).toBe("database");

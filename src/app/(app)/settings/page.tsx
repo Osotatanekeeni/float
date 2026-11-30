@@ -8,6 +8,7 @@ import { RatesSection } from "@/components/settings/rates-section";
 import { SettingsForm } from "@/components/settings/settings-form";
 import { YourData } from "@/components/settings/your-data";
 import { InstallSettings } from "@/components/pwa/install";
+import { NotificationSettings } from "@/components/settings/notifications";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { STALE_RATE_DAYS } from "@/lib/snapshot/to-forecast-input";
@@ -25,7 +26,7 @@ async function Settings() {
     if (error instanceof UnauthenticatedError) redirect("/sign-in");
     throw error;
   }
-  const { snapshot, rates } = await loadSettingsPage(userId);
+  const { snapshot, rates, profile } = await loadSettingsPage(userId);
   if (!snapshot) redirect("/sign-in");
   const base = snapshot.settings.baseCurrency;
   const today = String(snapshot.today);
@@ -40,6 +41,12 @@ async function Settings() {
           <CardDescription>Your base currency is {base}.</CardDescription>
         </CardHeader>
         <SettingsForm initial={{ buffer, currency: base, defaultMode: snapshot.settings.defaultMode, timezone: snapshot.settings.timezone }} />
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Notifications</CardTitle>
+        </CardHeader>
+        <NotificationSettings email={profile?.email ?? "your email"} />
       </Card>
       <Card>
         <CardHeader>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { Suspense } from "react";
 import { BufferAlerts } from "@/components/home/buffer-alerts";
 import { NextItems } from "@/components/home/next-items";
@@ -16,6 +16,7 @@ import { timelineView } from "@/lib/timeline/timeline-view";
 import { requireUserId, UnauthenticatedError } from "@/server/auth/guard";
 import { snapshotApi } from "@/server/snapshot-api";
 import { alertsApi } from "@/server/alerts-api";
+import { deliverPendingAlerts } from "@/server/alerts/deliver";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -32,6 +33,8 @@ async function Home() {
   if (!snapshot) redirect("/sign-in");
   const summary = homeSummary(snapshot);
   const alerts = summary.state === "ready" ? await alertsApi(getAppDb()).check(userId) : [];
+  // Send new alerts by push or email after the page has gone out, so nobody waits on a push service.
+  if (alerts.length) after(() => deliverPendingAlerts(getAppDb(), userId).catch(() => undefined));
 
   return (
     <>
