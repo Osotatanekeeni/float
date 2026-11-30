@@ -1,18 +1,10 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { auth } from "@/auth";
 
-export default function Home() {
-  return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-4 py-12">
-      <h1 className="text-[length:var(--text-hero)] font-bold text-brand md:text-[2.5rem]">float</h1>
-      <p className="text-base text-ink-2">
-        Your bank balance tells you what you have. Float tells you what you can spend.
-      </p>
-      <div>
-        <Button asChild>
-          <Link href="/design-system">View the design system</Link>
-        </Button>
-      </div>
-    </main>
-  );
+// "/" isn't a page of its own: signed-in people go to their home screen, everyone else to sign-in, which
+// also offers the guest demo. (The design system stays at /design-system for reviewers, unlinked.)
+export default async function Root() {
+  await connection(); // the session is per request; never prerender this redirect
+  redirect((await auth())?.user ? "/home" : "/sign-in");
 }
