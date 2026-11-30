@@ -194,15 +194,48 @@ Where DESIGN.md and the PRD or the rules above differ, these decisions apply:
 
 ## Commands
 
-Not scaffolded yet. Planned: pnpm, Next.js, Vitest, Playwright. Fill this in once the repo exists
-(install, dev, build, test, e2e, db:migrate, db:seed).
+pnpm. The repo is scaffolded (Next.js App Router, `src/` layout, `@/*` alias).
 
-This folder already holds the PRD, DESIGN.md, CLAUDE.md, AGENTS.md, `.env`, `.env.example` and
-`.gitignore`, so `create-next-app` will refuse to scaffold here. Scaffold into a temporary folder,
-move the generated files in, merge `.gitignore` (keep the `.env` rules), and never overwrite `.env`
-or the docs. Then `git init`, create `main` and `develop`, and start the first feature branch.
+| Task | Command |
+|---|---|
+| Install | `pnpm install` |
+| Dev server | `pnpm dev` |
+| Build | `pnpm build` |
+| Unit tests | `pnpm test` (Vitest, app and `packages/engine`) |
+| Engine coverage | `pnpm test:coverage` (fails below 95%) |
+| Type-check | `pnpm typecheck` (runs `next typegen` first, then `tsc --noEmit`) |
+| Lint | `pnpm lint` |
+| End-to-end tests | `pnpm e2e` (Playwright: builds, serves on 3123 against the `test` branch; locally uses installed Chrome, set `PW_CHANNEL=` for Chromium; reuses a server already on 3123, so kill stale ones with `lsof -ti :3123 \| xargs kill`) |
+| Integration tests | `pnpm test:int` (Neon `test` branch, wiped and re-migrated first; needs `TEST_DATABASE_URL_UNPOOLED`) |
+| Sign-in in dev | the sign-in page has a "Continue as dev user" button under `next dev` only (signs in `dev@float.test`); otherwise the magic link is printed in the dev terminal. Both are refused in production |
+| Generate a migration | `pnpm db:generate` (Drizzle only; never edit the database by hand) |
+| Apply migrations | `pnpm db:migrate` (uses `DATABASE_URL_UNPOOLED`, the `dev` branch locally) |
+| Demo data | `pnpm db:seed` creates Tolu on the `dev` branch (idempotent; `--reset` rebuilds; refuses production). Under `next dev` the sign-in page has Continue as Tolu |
+| Design system | `/design-system` page (both themes side by side) |
+
+Accounts: `/accounts` (list, correct balance, include in forecasts) and `/accounts/new`; API at `/api/accounts`
+(GET cursor-paginated, POST), `/api/accounts/[id]` (PATCH), `/api/accounts/[id]/correction` (POST) and
+`/api/transfers` (POST). Logic lives in `src/server/accounts-api.ts` so tests can hit real rows. CSV import is
+implemented as a pure pipeline in `src/lib/csv-import` plus `src/db/repos/imports.ts`; it has no screen yet.
+
+Screens: `/accounts`, `/accounts/new`, `/accounts/transfer`, `/accounts/[id]` (history) and `/accounts/[id]/import` (CSV).
+Import API: `/api/accounts/[id]/import/preview` and `/api/accounts/[id]/import`; the server re-derives rows from the file.
+
+Theme: light is the default until further notice (`DEFAULT_PREFERENCE` in `src/design/theme.ts`; set it to `"system"` to follow the OS again).
+Database speed: every statement is a network round trip, so each API call must use one `withUser` transaction (`round-trips.int.test.ts` enforces it).
+Test runs share one Neon `test` branch: never run `pnpm test:int` and `pnpm e2e` at the same time, since each wipes it.
+
+Neon: `main` is production, `dev` is for development, `test` is wiped by the integration tests. Local `.env` points at `dev` and `test`; never put the `main` URL in a local `.env`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push (no PRs): quality (lint, type-check, unit and property tests with
+the 95% engine coverage gate, a check that `drizzle/` matches `schema.ts`, `pnpm audit --prod` at high), then
+integration and e2e against the Neon `test` branch (queued, never concurrent), and a production build. It needs
+two repository secrets: `TEST_DATABASE_URL_UNPOOLED` (the Neon `test` branch) and `AUTH_SECRET`. Not in CI yet:
+WebKit and Firefox e2e projects, Lighthouse budgets and a production deploy with migrations (no hosting yet).
 
 ## To decide together (fill these in)
 
-- [ ] Rounding rules for display (kobo shown or hidden?)
+- [x] Display rounding: kobo and other minor units are never shown; money displays in whole units (decided 2026-11-05). Storage and the engine stay in integer minor units. Watch that rounded lines in a breakdown still read as summing to the headline.
 - [ ] Charting library for the cash-flow river and forecast (visx or Recharts?)
