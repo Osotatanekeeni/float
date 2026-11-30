@@ -1,8 +1,9 @@
 export const SESSION_COOKIE_NAMES = ["authjs.session-token", "__Secure-authjs.session-token"] as const;
 
-// /api/jobs/alerts has no session: the scheduler proves itself with the JOBS_SECRET bearer token, which the
-// route checks in constant time.
-const PUBLIC_EXACT = new Set(["/", "/sign-in", "/design-system", "/~offline", "/manifest.webmanifest", "/api/jobs/alerts"]);
+// /api/jobs/alerts and /api/inngest have no session; each route checks its caller itself: the scheduler sends
+// the JOBS_SECRET bearer token (compared in constant time), and Inngest signs its requests (verified by
+// serve() in production).
+const PUBLIC_EXACT = new Set(["/", "/sign-in", "/design-system", "/~offline", "/manifest.webmanifest", "/api/jobs/alerts", "/api/inngest"]);
 const PUBLIC_PREFIXES = ["/sign-in/", "/api/auth/", "/serwist/"];
 
 export type AccessDecision = "allow" | "redirect" | "unauthorized";
